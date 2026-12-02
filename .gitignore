@@ -1,0 +1,7 @@
+# Python
+.venv/
+__pycache__/
+
+# Personal data created while running (keep off GitHub)
+logg.csv
+settings.json

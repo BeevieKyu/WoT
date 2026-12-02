@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sovetimer</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 420px; margin: 2rem auto; padding: 0 1rem; }
+  .box { border: 1px solid #ccc; border-radius: 12px; padding: 1rem; margin-bottom: 1rem; }
+  .big { font-size: 2rem; font-weight: bold; }
+  input, button { font-size: 1.2rem; padding: .5rem; }
+  input { width: 5rem; }
+  li { margin: .3rem 0; }
+</style>
+</head>
+<body>
+<h1>Sovetimer</h1>
+<p><em>Midlertidig testside — byttes ut med den ekte nettsiden.</em></p>
+
+<div class="box">
+  <div>Status: <span id="status" class="big">…</span></div>
+  <div>Tid igjen: <span id="left">–</span></div>
+  <div id="conn"></div>
+</div>
+
+<div class="box">
+  <label>Sovetid (timer): <input id="hours" type="number" step="0.5" min="0.5" max="24"></label>
+  <button id="save">Lagre</button>
+  <div id="saved"></div>
+</div>
+
+<div class="box">
+  <strong>Siste hendelser</strong>
+  <ul id="events"></ul>
+</div>
+
+<script>
+// All data comes from the Pi's API: /api/status, /api/events, /api/settings
+const fmt = s => {
+  const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), sec = s % 60;
+  return `${h}:${String(m).padStart(2, "0")}:${String(sec).padStart(2, "0")}`;
+};
+
+async function refresh() {
+  const st = await (await fetch("/api/status")).json();
+  document.getElementById("status").textContent = st.status;
+  document.getElementById("left").textContent =
+    st.status === "aktiv" || st.status === "pause" ? fmt(st.seconds_left) : "–";
+  document.getElementById("conn").textContent =
+    st.connected ? "micro:bit tilkoblet" : "micro:bit IKKE tilkoblet";
+  const hoursInput = document.getElementById("hours");
+  if (document.activeElement !== hoursInput) hoursInput.value = st.hours;
+
+  const ev = await (await fetch("/api/events?limit=10")).json();
+  document.getElementById("events").innerHTML = ev
+    .map(e => `<li>${e.time.slice(11)} — ${e.description || e.message}</li>`).join("");
+}
+
+document.getElementById("save").onclick = async () => {
+  const hours = parseFloat(document.getElementById("hours").value);
+  const res = await fetch("/api/settings", {
+    method: "POST", headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({hours}),
+  });
+  const data = await res.json();
+  document.getElementById("saved").textContent =
+    res.ok ? `Lagret: ${data.hours} timer` : data.error;
+};
+
+refresh();
+setInterval(refresh, 1000);
+</script>
+</body>
+</html>
