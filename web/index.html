@@ -1,74 +1,326 @@
 <!DOCTYPE html>
-<html lang="no">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sovetimer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
 <style>
-  body { font-family: system-ui, sans-serif; max-width: 420px; margin: 2rem auto; padding: 0 1rem; }
-  .box { border: 1px solid #ccc; border-radius: 12px; padding: 1rem; margin-bottom: 1rem; }
-  .big { font-size: 2rem; font-weight: bold; }
-  input, button { font-size: 1.2rem; padding: .5rem; }
-  input { width: 5rem; }
-  li { margin: .3rem 0; }
+  :root {
+    --bg-top: #46325a;
+    --bg-bottom: #22142f;
+    --text: #ffffff;
+    --muted: #b8a6cc;
+    --accent: #63d9dc;
+    --card: #d9cee2;
+    --tab: #ad9dc0;
+    --card-text: #261a33;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; }
+  body {
+    min-height: 100vh;
+    background: linear-gradient(to bottom, var(--bg-top), var(--bg-bottom)) fixed;
+    color: var(--text);
+    font-family: "Inter", system-ui, sans-serif;
+    text-align: center;
+    padding: 4.5rem 1.5rem 3rem;
+  }
+  main { max-width: 440px; margin: 0 auto; }
+
+  h1 {
+    font-family: "Anton", Impact, sans-serif;
+    font-weight: 400;
+    font-size: 3rem;
+    line-height: 1.1;
+    margin: 0 0 .6rem;
+  }
+  .intro { font-size: 1.35rem; line-height: 1.4; margin: 0; }
+
+  h2 { font-size: 1.6rem; font-weight: 700; margin: 0; }
+
+  /* ---- sleeping goal ---- */
+  .goal { margin-top: 4.5rem; }
+  .hint { color: var(--muted); font-size: 1.35rem; margin: .2rem 0 0; }
+  .clock {
+    display: inline-grid;
+    grid-template-columns: auto auto auto;
+    align-items: center;
+    color: var(--accent);
+    cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: manipulation;
+  }
+  .digits, .clock input {
+    font-family: "Inter", system-ui, sans-serif;
+    font-weight: 800;
+    font-size: 6rem;
+    line-height: 1;
+    letter-spacing: -.02em;
+    color: var(--accent);
+  }
+  .colon { font-weight: 800; font-size: 5.5rem; line-height: 1; padding: 0 .1rem .6rem; }
+  .clock input {
+    width: 2.4ch;
+    background: rgba(255, 255, 255, .08);
+    border: none;
+    border-bottom: 3px solid var(--accent);
+    border-radius: 8px;
+    text-align: center;
+    padding: 0;
+    outline: none;
+    -moz-appearance: textfield;
+    appearance: textfield;
+  }
+  .clock input::-webkit-inner-spin-button,
+  .clock input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+  .unit { color: var(--accent); font-size: 1.35rem; margin-top: .3rem; }
+  .message { min-height: 1.4em; margin: .6rem 0 0; color: var(--muted); }
+  .message.error { color: #ffb4b4; }
+
+  /* ---- statistics ---- */
+  .stats { margin-top: 4.5rem; }
+  .card {
+    margin-top: 1rem;
+    background: var(--card);
+    color: var(--card-text);
+    border-radius: 18px;
+    overflow: hidden;
+  }
+  .tabs { display: grid; grid-template-columns: repeat(4, 1fr); }
+  .tabs button {
+    font: inherit;
+    font-size: 1.35rem;
+    color: var(--card-text);
+    background: var(--tab);
+    border: none;
+    border-left: 1px solid var(--card);
+    padding: .9rem 0;
+    cursor: pointer;
+  }
+  .tabs button:first-child { border-left: none; }
+  .tabs button[aria-selected="true"] { background: var(--card); font-weight: 700; }
+  .panel {
+    min-height: 296px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 1.5rem;
+    gap: 1.2rem;
+  }
+  .empty { font-size: 1.75rem; margin: 0; }
+  .numbers { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; width: 100%; }
+  .number strong { display: block; font-size: 2.2rem; font-weight: 800; }
+  .number span { font-size: .95rem; }
+  .rate { font-size: 1.1rem; margin: 0; }
+
+  @media (max-width: 400px) {
+    h1 { font-size: 2.5rem; }
+    .intro, .hint, .unit, .tabs button { font-size: 1.1rem; }
+    .digits, .clock input { font-size: 4.8rem; }
+    .colon { font-size: 4.4rem; }
+  }
 </style>
 </head>
 <body>
-<h1>Sovetimer</h1>
-<p><em>Midlertidig testside — byttes ut med den ekte nettsiden.</em></p>
+<main>
+  <h1>Welcome, Tuva!</h1>
+  <p class="intro">Here you can change your sleeping goal and check your sleeping statistics</p>
 
-<div class="box">
-  <div>Status: <span id="status" class="big">…</span></div>
-  <div>Tid igjen: <span id="left">–</span></div>
-  <div id="conn"></div>
-</div>
+  <section class="goal">
+    <h2>Your current sleeping goal</h2>
+    <p class="hint" id="hint">Double click to change</p>
+    <div class="clock" id="clock" title="Double click to change">
+      <span class="digits" id="hh">08</span>
+      <span class="colon">:</span>
+      <span class="digits" id="mm">00</span>
+      <span class="unit">Hours</span>
+      <span></span>
+      <span class="unit">Minutes</span>
+    </div>
+    <p class="message" id="message"></p>
+  </section>
 
-<div class="box">
-  <label>Sovetid (timer): <input id="hours" type="number" step="0.5" min="0.5" max="24"></label>
-  <button id="save">Lagre</button>
-  <div id="saved"></div>
-</div>
-
-<div class="box">
-  <strong>Siste hendelser</strong>
-  <ul id="events"></ul>
-</div>
+  <section class="stats">
+    <h2>Your statistics</h2>
+    <div class="card">
+      <div class="tabs" role="tablist">
+        <button role="tab" data-days="1" aria-selected="true">Day</button>
+        <button role="tab" data-days="7" aria-selected="false">Week</button>
+        <button role="tab" data-days="30" aria-selected="false">Month</button>
+        <button role="tab" data-days="365" aria-selected="false">Year</button>
+      </div>
+      <div class="panel" id="panel" role="tabpanel">
+        <p class="empty">No statistics yet</p>
+      </div>
+    </div>
+  </section>
+</main>
 
 <script>
-// All data comes from the Pi's API: /api/status, /api/events, /api/settings
-const fmt = s => {
-  const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), sec = s % 60;
-  return `${h}:${String(m).padStart(2, "0")}:${String(sec).padStart(2, "0")}`;
-};
+// Data comes from the Pi's API: /api/settings and /api/events (see README.md)
+const $ = id => document.getElementById(id);
+const pad = n => String(n).padStart(2, "0");
 
-async function refresh() {
-  const st = await (await fetch("/api/status")).json();
-  document.getElementById("status").textContent = st.status;
-  document.getElementById("left").textContent =
-    st.status === "aktiv" || st.status === "pause" ? fmt(st.seconds_left) : "–";
-  document.getElementById("conn").textContent =
-    st.connected ? "micro:bit tilkoblet" : "micro:bit IKKE tilkoblet";
-  const hoursInput = document.getElementById("hours");
-  if (document.activeElement !== hoursInput) hoursInput.value = st.hours;
+// ---------- sleeping goal ----------
+let goalHours = null;
+let editing = false;
 
-  const ev = await (await fetch("/api/events?limit=10")).json();
-  document.getElementById("events").innerHTML = ev
-    .map(e => `<li>${e.time.slice(11)} — ${e.description || e.message}</li>`).join("");
+function showGoal(hours) {
+  goalHours = hours;
+  if (editing) return;
+  const total = Math.round(hours * 60);
+  $("hh").textContent = pad(Math.floor(total / 60));
+  $("mm").textContent = pad(total % 60);
 }
 
-document.getElementById("save").onclick = async () => {
-  const hours = parseFloat(document.getElementById("hours").value);
-  const res = await fetch("/api/settings", {
-    method: "POST", headers: {"Content-Type": "application/json"},
-    body: JSON.stringify({hours}),
-  });
-  const data = await res.json();
-  document.getElementById("saved").textContent =
-    res.ok ? `Lagret: ${data.hours} timer` : data.error;
-};
+function setMessage(text, isError = false) {
+  $("message").textContent = text;
+  $("message").classList.toggle("error", isError);
+}
 
-refresh();
-setInterval(refresh, 1000);
+async function loadGoal() {
+  try {
+    const data = await (await fetch("/api/settings")).json();
+    showGoal(data.hours);
+  } catch {
+    setMessage("Can't reach the sleep timer", true);
+  }
+}
+
+function startEditing() {
+  if (editing) return;
+  editing = true;
+  const total = Math.round((goalHours ?? 8) * 60);
+  $("hh").innerHTML = `<input id="inH" type="number" inputmode="numeric" min="0" max="24" value="${pad(Math.floor(total / 60))}" aria-label="Hours">`;
+  $("mm").innerHTML = `<input id="inM" type="number" inputmode="numeric" min="0" max="59" step="5" value="${pad(total % 60)}" aria-label="Minutes">`;
+  $("hint").textContent = "Press Enter to save, Esc to cancel";
+  setMessage("");
+  $("inH").focus();
+  $("inH").select();
+}
+
+function stopEditing() {
+  editing = false;
+  $("hint").textContent = "Double click to change";
+  showGoal(goalHours ?? 8);
+}
+
+async function saveGoal() {
+  const h = parseInt($("inH").value || "0", 10);
+  const m = parseInt($("inM").value || "0", 10);
+  if (isNaN(h) || isNaN(m) || m < 0 || m > 59 || h < 0) {
+    setMessage("Minutes must be between 0 and 59", true);
+    return;
+  }
+  const hours = h + m / 60;
+  if (hours <= 0 || hours > 24) {
+    setMessage("The goal must be between 00:01 and 24:00", true);
+    return;
+  }
+  try {
+    const res = await fetch("/api/settings", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ hours }),
+    });
+    const data = await res.json();
+    if (!res.ok) { setMessage(data.error, true); return; }
+    goalHours = data.hours;
+    stopEditing();
+    setMessage("Saved! It applies the next time you put your phone down.");
+  } catch {
+    setMessage("Couldn't save – can't reach the sleep timer", true);
+  }
+}
+
+// Detect double click/tap by timing clicks, so it also works on phones.
+let lastClick = 0;
+$("clock").addEventListener("click", () => {
+  const now = Date.now();
+  if (now - lastClick < 400) startEditing();
+  lastClick = now;
+});
+
+$("clock").addEventListener("keydown", e => {
+  if (!editing) return;
+  if (e.key === "Enter") { e.preventDefault(); saveGoal(); }
+  if (e.key === "Escape") { stopEditing(); setMessage(""); }
+});
+
+// Save when focus leaves both inputs (e.g. tapping elsewhere on a phone)
+$("clock").addEventListener("focusout", () => {
+  setTimeout(() => {
+    if (editing && !$("clock").contains(document.activeElement)) saveGoal();
+  }, 0);
+});
+
+// ---------- statistics ----------
+// A session starts with PHONE_ON and ends with DONE (goal reached) or RESET (gave up).
+let events = [];
+let days = 1;
+
+function sessionsSince(cutoff) {
+  const sessions = [];
+  let current = null;
+  for (const e of [...events].reverse()) {          // oldest first
+    const t = new Date(e.time);
+    if (e.message === "PHONE_ON") current = { start: t, pauses: 0 };
+    else if (!current) continue;
+    else if (e.message === "PHONE_OFF") current.pauses++;
+    else if (e.message === "DONE" || e.message === "RESET") {
+      current.done = e.message === "DONE";
+      if (current.start >= cutoff) sessions.push(current);
+      current = null;
+    }
+  }
+  return sessions;
+}
+
+function renderStats() {
+  const cutoff = new Date();
+  if (days === 1) cutoff.setHours(0, 0, 0, 0);       // today
+  else cutoff.setDate(cutoff.getDate() - days);
+  const sessions = sessionsSince(cutoff);
+
+  if (sessions.length === 0) {
+    $("panel").innerHTML = `<p class="empty">No statistics yet</p>`;
+    return;
+  }
+  const reached = sessions.filter(s => s.done).length;
+  const pauses = sessions.reduce((sum, s) => sum + s.pauses, 0);
+  $("panel").innerHTML = `
+    <div class="numbers">
+      <div class="number"><strong>${sessions.length}</strong><span>Nights</span></div>
+      <div class="number"><strong>${reached}</strong><span>Goal reached</span></div>
+      <div class="number"><strong>${pauses}</strong><span>Phone pickups</span></div>
+    </div>
+    <p class="rate">You reached your goal <strong>${Math.round(reached / sessions.length * 100)}%</strong> of the time</p>`;
+}
+
+async function loadEvents() {
+  try {
+    events = await (await fetch("/api/events?limit=200")).json();
+    renderStats();
+  } catch { /* keep the last statistics */ }
+}
+
+document.querySelectorAll(".tabs button").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".tabs button")
+      .forEach(b => b.setAttribute("aria-selected", b === btn));
+    days = Number(btn.dataset.days);
+    renderStats();
+  });
+});
+
+loadGoal();
+loadEvents();
+setInterval(() => { if (!editing) loadGoal(); loadEvents(); }, 5000);
 </script>
 </body>
 </html>
