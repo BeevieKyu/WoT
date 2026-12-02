@@ -5,7 +5,11 @@
 - Offers a JSON API that the website uses:
 
     GET  /api/status     -> current state, sleep hours, time left
-    GET  /api/events     -> recent messages from the micro:bit (newest first)
+    POST /api/login      -> {"username": "Tuva"} starts a session with that name, gives a
+                            token, throws out the old session. The name is never saved.
+    POST /api/logout     -> logs out, forgets the statistics
+    GET  /api/me         -> who is logged in (needs the token)
+    GET  /api/events     -> logged-in user's messages since login (needs the token)
     GET  /api/settings   -> {"hours": 8}
     POST /api/settings   -> send {"hours": 7.5} to change the sleep time
 
@@ -15,6 +19,7 @@ Open: http://<pi-address>:5000 in a browser on the same network.
 import csv
 import glob
 import json
+import secrets
 import threading
 import time
 from datetime import datetime
@@ -73,13 +78,34 @@ state = {
 }
 events = []                   # newest last, capped below
 
+# ---------- login (one user at a time, nothing kept after logout) ----------
+# The logged-in user only lives in memory. Logging out, another user logging in,
+# or the server restarting throws the user out and forgets their statistics.
+session = None                # {"username", "token", "since", "events": [...]}
+
+
+def current_user():
+    """The session for the token in the request, or None."""
+    token = request.headers.get("Authorization", "").removeprefix("Bearer ").strip()
+    if session and token and secrets.compare_digest(token, session["token"]):
+        return session
+    return None
+
+
+def not_logged_in():
+    return jsonify(error="not_logged_in",
+                   message="Someone else logged in" if session else "You are logged out"), 401
+
 
 def log_event(message):
     now = datetime.now()
     print(f"[{now:%H:%M:%S}] {message:<11} {DESCRIPTIONS.get(message, '')}", flush=True)
-    events.append({"time": now.isoformat(timespec="seconds"), "message": message,
-                   "description": DESCRIPTIONS.get(message, "")})
+    event = {"time": now.isoformat(timespec="seconds"), "message": message,
+             "description": DESCRIPTIONS.get(message, "")}
+    events.append(event)
     del events[:-200]
+    if session:
+        session["events"].append(event)
     new_file = not LOG_FILE.exists()
     with LOG_FILE.open("a", newline="") as f:
         writer = csv.writer(f)
@@ -141,7 +167,7 @@ app = Flask(__name__)
 def allow_other_sites(response):
     # Lets a website hosted somewhere else (or opened from a file) use this API.
     response.headers["Access-Control-Allow-Origin"] = "*"
-    response.headers["Access-Control-Allow-Headers"] = "Content-Type"
+    response.headers["Access-Control-Allow-Headers"] = "Content-Type, Authorization"
     response.headers["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS"
     return response
 
@@ -171,16 +197,68 @@ def api_status():
         )
 
 
+@app.route("/api/login", methods=["POST", "OPTIONS"])
+def api_login():
+    if request.method == "OPTIONS":
+        return "", 204
+    """Start a session with any name. It isn't saved anywhere: it's forgotten when
+    the session ends. A new session throws out the old one."""
+    global session
+    if request.method == "OPTIONS":
+        return "", 204
+    name = str((request.get_json(silent=True) or {}).get("username", "")).strip()
+    if not 2 <= len(name) <= 20 or not all(c.isalnum() or c in " _-" for c in name):
+        return jsonify(error="invalid_name",
+                       message="Use 2–20 letters, numbers, spaces, - or _"), 400
+    with lock:
+        if session:
+            print(f"{session['username']} ble kastet ut", flush=True)
+        session = {"username": name, "token": secrets.token_urlsafe(24),
+                   "since": datetime.now().isoformat(timespec="seconds"), "events": []}
+        print(f"{name} logget inn", flush=True)
+        return jsonify(username=name, token=session["token"], since=session["since"])
+
+
+@app.route("/api/logout", methods=["POST", "OPTIONS"])
+def api_logout():
+    global session
+    if request.method == "OPTIONS":
+        return "", 204
+    with lock:
+        if current_user():
+            print(f"{session['username']} logget ut", flush=True)
+            session = None          # forget the user and their statistics
+    return jsonify(ok=True)
+
+
+@app.get("/api/me")
+def api_me():
+    with lock:
+        user = current_user()
+        if not user:
+            return not_logged_in()
+        return jsonify(username=user["username"], since=user["since"])
+
+
 @app.get("/api/events")
 def api_events():
+    """Only the logged-in user's events, since they logged in. Newest first."""
     limit = request.args.get("limit", default=50, type=int)
     with lock:
-        return jsonify(list(reversed(events))[:limit])
+        user = current_user()
+        if not user:
+            return not_logged_in()
+        return jsonify(list(reversed(user["events"]))[:limit])
 
 
 @app.route("/api/settings", methods=["GET", "POST", "OPTIONS"])
 def api_settings():
+    if request.method == "OPTIONS":
+        return "", 204
     if request.method == "POST":
+        with lock:
+            if not current_user():
+                return not_logged_in()
         data = request.get_json(silent=True) or {}
         try:
             hours = float(data["hours"])

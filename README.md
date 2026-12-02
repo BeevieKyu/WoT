@@ -25,12 +25,22 @@ All answers are JSON. If the website is placed in `web/`, use paths like `/api/s
 ```
 `status` is one of: `venter`, `aktiv`, `pause`, `nullstilt`, `ferdig`.
 
-### `GET /api/events?limit=50`
-List of messages, newest first: `[{"time": "...", "message": "PHONE_OFF", "description": "..."}]`
+### Login (session name)
+Only one session at a time. The name is never saved: it and the statistics are
+forgotten when the session ends (logout, someone else logging in, or a server restart).
+- `POST /api/login` with `{"username": "Tuva"}` → `{"username": "Tuva", "token": "..."}`.
+  Any name with 2–20 letters, numbers, spaces, `-` or `_`. Throws out the session before.
+- Send the token on the requests below: header `Authorization: Bearer <token>`.
+- `POST /api/logout` → logs out and forgets the user's statistics.
+- `GET /api/me` → `{"username": "tuva", "since": "..."}`
+- Without a valid token these answer `401 {"error": "not_logged_in", "message": "..."}`.
+
+### `GET /api/events?limit=50` (login needed)
+The logged-in user's messages since they logged in, newest first: `[{"time": "...", "message": "PHONE_OFF", "description": "..."}]`
 
 ### `GET /api/settings` → `{"hours": 8}`
 
-### `POST /api/settings` with body `{"hours": 7.5}`
+### `POST /api/settings` (login needed) with body `{"hours": 7.5}`
 Changes the sleep time (0–24). It applies the next time the phone is put down.
 
 ```js

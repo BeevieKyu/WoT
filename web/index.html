@@ -118,6 +118,45 @@
   .number span { font-size: .95rem; }
   .rate { font-size: 1.1rem; margin: 0; }
 
+  /* ---- login ---- */
+  .login { margin-top: 4.5rem; }
+  .login form { display: flex; flex-direction: column; gap: 1rem; margin-top: 1.5rem; }
+  .login input {
+    font: inherit;
+    font-size: 1.35rem;
+    padding: .8rem 1rem;
+    border: none;
+    border-radius: 12px;
+    background: var(--card);
+    color: var(--card-text);
+    text-align: center;
+  }
+  .btn {
+    font: inherit;
+    font-size: 1.35rem;
+    font-weight: 700;
+    padding: .8rem 1rem;
+    border: none;
+    border-radius: 12px;
+    background: var(--accent);
+    color: var(--card-text);
+    cursor: pointer;
+  }
+  .logout {
+    position: absolute;
+    top: 1rem;
+    right: 1rem;
+    font: inherit;
+    font-size: 1rem;
+    padding: .4rem .9rem;
+    border: 1px solid var(--muted);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+  }
+  [hidden] { display: none !important; }
+
   @media (max-width: 400px) {
     h1 { font-size: 2.5rem; }
     .intro, .hint, .unit, .tabs button { font-size: 1.1rem; }
@@ -128,7 +167,20 @@
 </head>
 <body>
 <main>
-  <h1>Welcome, Tuva!</h1>
+<!-- Login: shown until someone logs in, and again when they log out or get thrown out -->
+<section class="login" id="loginView" hidden>
+  <h1>The Phone Bed</h1>
+  <p class="intro">Login to see your sleeping goal and statistics</p>
+  <form id="loginForm">
+    <input id="username" autocomplete="off" placeholder="Name" aria-label="Session name" required>
+    <button class="btn" type="submit">Start</button>
+  </form>
+  <p class="message error" id="loginMessage"></p>
+</section>
+
+<div id="appView" hidden>
+  <button class="logout" id="logout">Log out</button>
+  <h1>Welcome, <span id="who"></span>!</h1>
   <p class="intro">Here you can change your sleeping goal and check your sleeping statistics</p>
 
   <section class="goal">
@@ -159,12 +211,89 @@
       </div>
     </div>
   </section>
+</div>
 </main>
 
 <script>
 // Data comes from the Pi's API: /api/settings and /api/events (see README.md)
 const $ = id => document.getElementById(id);
 const pad = n => String(n).padStart(2, "0");
+
+// ---------- login ----------
+// The Pi gives a token at login. It's sent with every request; when someone else
+// logs in (or we log out) the Pi answers 401 and we go back to the login screen.
+let token = localStorage.getItem("token");
+
+class LoggedOut extends Error {}
+
+async function api(path, options = {}) {
+  const res = await fetch(path, {
+    ...options,
+    headers: { ...options.headers, Authorization: `Bearer ${token}` },
+  });
+  if (res.status === 401) {
+    const data = await res.json().catch(() => ({}));
+    showLogin(data.message);
+    throw new LoggedOut();
+  }
+  return res;
+}
+
+function showLogin(message = "") {
+  token = null;
+  localStorage.removeItem("token");
+  events = [];                                  // forget the old user's statistics
+  renderStats();
+  stopEditing();
+  setMessage("");
+  $("appView").hidden = true;
+  $("loginView").hidden = false;
+  $("loginMessage").textContent = message;
+}
+
+function showApp(username) {
+  $("who").textContent = username;
+  $("loginView").hidden = true;
+  $("appView").hidden = false;
+  $("loginMessage").textContent = "";
+  loadGoal();
+  loadEvents();
+}
+
+// Start a session with the name typed in. The Pi forgets it when the session ends.
+$("loginForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  try {
+    const res = await fetch("/api/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username: $("username").value }),
+    });
+    const data = await res.json();
+    if (!res.ok) { $("loginMessage").textContent = data.message; return; }
+    token = data.token;
+    localStorage.setItem("token", token);
+    $("username").value = "";
+    showApp(data.username);
+  } catch {
+    $("loginMessage").textContent = "Can't reach the sleep timer";
+  }
+});
+
+$("logout").addEventListener("click", async () => {
+  try { await api("/api/logout", { method: "POST" }); } catch {}
+  showLogin();
+});
+
+async function checkLogin() {
+  if (!token) return showLogin();
+  try {
+    const data = await (await api("/api/me")).json();
+    showApp(data.username);
+  } catch (e) {
+    if (!(e instanceof LoggedOut)) showLogin("Can't reach the sleep timer");
+  }
+}
 
 // ---------- sleeping goal ----------
 let goalHours = null;
@@ -223,7 +352,7 @@ async function saveGoal() {
     return;
   }
   try {
-    const res = await fetch("/api/settings", {
+    const res = await api("/api/settings", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ hours }),
@@ -233,7 +362,8 @@ async function saveGoal() {
     goalHours = data.hours;
     stopEditing();
     setMessage("Saved! It applies the next time you put your phone down.");
-  } catch {
+  } catch (e) {
+    if (e instanceof LoggedOut) return;
     setMessage("Couldn't save – can't reach the sleep timer", true);
   }
 }
@@ -304,7 +434,7 @@ function renderStats() {
 
 async function loadEvents() {
   try {
-    events = await (await fetch("/api/events?limit=200")).json();
+    events = await (await api("/api/events?limit=200")).json();
     renderStats();
   } catch { /* keep the last statistics */ }
 }
@@ -318,9 +448,13 @@ document.querySelectorAll(".tabs button").forEach(btn => {
   });
 });
 
-loadGoal();
-loadEvents();
-setInterval(() => { if (!editing) loadGoal(); loadEvents(); }, 5000);
+checkLogin();
+// Every 5 s: refresh, and notice if someone else has logged in (we get thrown out)
+setInterval(() => {
+  if (!token) return;
+  if (!editing) loadGoal();
+  loadEvents();
+}, 5000);
 </script>
 </body>
 </html>
