@@ -10,6 +10,10 @@ let total = 0
 let status = "venter"   // venter, henter, aktiv, pause, nullstilt, ferdig
 let venterPaaPi = false
 let ventStart = 0
+let nullstiltTid = 0     // når "Nullstilt" ble vist
+let xVises = false       // om X-en vises på LED-ene
+let xTid = 0             // når X-en ble vist
+let VIS_TID = 5000       // hvor lenge X og "Nullstilt" vises (ms)
 
 // TEST: 10000 (1 "time" = 10 sek). Ekte: 3600000
 let msPerTime = 10000
@@ -85,10 +89,13 @@ radio.setGroup(1)
 
 radio.onReceivedString(function (msg) {
     if (msg == "down") {
+        xVises = false
         basic.showIcon(IconNames.Yes)      // button pressed
         telefonNed()
     } else if (msg == "up") {
         basic.showIcon(IconNames.No)       // button released
+        xVises = true
+        xTid = control.millis()
         telefonOpp()
     }
 })
@@ -123,9 +130,19 @@ basic.forever(function () {
         pauset = false
         brukt = 0
         status = "nullstilt"
+        nullstiltTid = control.millis()
         pins.servoWritePin(AnalogPin.P1, SERVO_MIN)
         serial.writeLine("RESET")
         radio.sendString("NULLSTILT")
+    }
+    // "Nullstilt" vises bare i 5 sek, så tilbake til "Legg ned telefonen"
+    if (status == "nullstilt" && control.millis() - nullstiltTid >= VIS_TID) {
+        status = "venter"
+    }
+    // X-en på LED-ene forsvinner etter 5 sek
+    if (xVises && control.millis() - xTid >= VIS_TID) {
+        xVises = false
+        basic.clearScreen()
     }
     // Ingen svar fra Pi-en innen 3 sek: start med standardtid
     if (venterPaaPi && control.millis() - ventStart > 3000) {
