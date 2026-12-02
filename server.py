@@ -10,6 +10,7 @@
     POST /api/logout     -> logs out, forgets the statistics
     GET  /api/me         -> who is logged in (needs the token)
     GET  /api/events     -> logged-in user's messages since login (needs the token)
+    GET  /api/demo-history -> DEMO: a made-up year of nights built from logg.csv
     GET  /api/settings   -> {"hours": 8}
     POST /api/settings   -> send {"hours": 7.5} to change the sleep time
 
@@ -19,10 +20,11 @@ Open: http://<pi-address>:5000 in a browser on the same network.
 import csv
 import glob
 import json
+import random
 import secrets
 import threading
 import time
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import serial
@@ -249,6 +251,55 @@ def api_events():
         if not user:
             return not_logged_in()
         return jsonify(list(reversed(user["events"]))[:limit])
+
+
+@app.get("/api/demo-history")
+def api_demo_history():
+    """DEMO DATA for the Week/Month/Year tabs: a made-up year of nights.
+
+    Each past night (some are skipped) gets a random real session from logg.csv,
+    moved to that evening. The same night always gets the same session, so the
+    numbers don't jump around when the page refreshes. Newest first, same format
+    as /api/events."""
+    with lock:
+        if not current_user():
+            return not_logged_in()
+    sessions = sessions_from_log()
+    if not sessions:
+        return jsonify([])
+    fake = []
+    today = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
+    for days_ago in range(1, 366):
+        night = today - timedelta(days=days_ago)
+        rng = random.Random(night.date().isoformat())
+        if rng.random() < 0.15:                  # no session that night
+            continue
+        session_events = rng.choice(sessions)
+        bedtime = night + timedelta(hours=22, minutes=rng.randrange(120))
+        first = session_events[0][0]
+        for t, message in session_events:
+            fake.append({"time": (bedtime + (t - first)).isoformat(timespec="seconds"),
+                         "message": message, "description": DESCRIPTIONS.get(message, "")})
+    fake.sort(key=lambda e: e["time"], reverse=True)
+    return jsonify(fake)
+
+
+def sessions_from_log():
+    """Complete sessions in logg.csv: PHONE_ON ... DONE or RESET, as [(time, message)]."""
+    if not LOG_FILE.exists():
+        return []
+    sessions, current = [], None
+    with LOG_FILE.open(newline="") as f:
+        for row in csv.DictReader(f):
+            t, message = datetime.fromisoformat(row["tid"]), row["melding"]
+            if message == "PHONE_ON":
+                current = [(t, message)]
+            elif current:
+                current.append((t, message))
+                if message in ("DONE", "RESET"):
+                    sessions.append(current)
+                    current = None
+    return sessions
 
 
 @app.route("/api/settings", methods=["GET", "POST", "OPTIONS"])

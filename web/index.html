@@ -243,6 +243,7 @@ function showLogin(message = "") {
   token = null;
   localStorage.removeItem("token");
   events = [];                                  // forget the old user's statistics
+  demoEvents = [];
   renderStats();
   stopEditing();
   setMessage("");
@@ -258,6 +259,7 @@ function showApp(username) {
   $("loginMessage").textContent = "";
   loadGoal();
   loadEvents();
+  loadDemoHistory();
 }
 
 // Start a session with the name typed in. The Pi forgets it when the session ends.
@@ -392,12 +394,13 @@ $("clock").addEventListener("focusout", () => {
 // ---------- statistics ----------
 // A session starts with PHONE_ON and ends with DONE (goal reached) or RESET (gave up).
 let events = [];
+let demoEvents = [];   // DEMO: made-up past nights from the Pi's log (Week/Month/Year)
 let days = 1;
 
-function sessionsSince(cutoff) {
+function sessionsSince(cutoff, list) {
   const sessions = [];
   let current = null;
-  for (const e of [...events].reverse()) {          // oldest first
+  for (const e of [...list].reverse()) {            // oldest first
     const t = new Date(e.time);
     if (e.message === "PHONE_ON") current = { start: t, pauses: 0 };
     else if (!current) continue;
@@ -415,7 +418,8 @@ function renderStats() {
   const cutoff = new Date();
   if (days === 1) cutoff.setHours(0, 0, 0, 0);       // today
   else cutoff.setDate(cutoff.getDate() - days);
-  const sessions = sessionsSince(cutoff);
+  // Day: only this session. Week/Month/Year: also the demo nights.
+  const sessions = sessionsSince(cutoff, days === 1 ? events : [...events, ...demoEvents]);
 
   if (sessions.length === 0) {
     $("panel").innerHTML = `<p class="empty">No statistics yet</p>`;
@@ -437,6 +441,13 @@ async function loadEvents() {
     events = await (await api("/api/events?limit=200")).json();
     renderStats();
   } catch { /* keep the last statistics */ }
+}
+
+async function loadDemoHistory() {
+  try {
+    demoEvents = await (await api("/api/demo-history")).json();
+    renderStats();
+  } catch { /* no demo data, the tabs just show this session */ }
 }
 
 document.querySelectorAll(".tabs button").forEach(btn => {
