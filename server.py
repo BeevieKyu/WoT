@@ -32,6 +32,8 @@ PORT = 5000
 # Must match msPerTime in the micro:bit code (10000 = test mode, 3600000 = real hours)
 MS_PER_HOUR = 10000
 PAUSE_LIMIT_S = 30
+# Must match VIS_TID in the micro:bit code: "nullstilt" goes back to "venter" after this
+RESET_SHOW_S = 5
 
 DESCRIPTIONS = {
     "PHONE_ON": "Telefonen lagt ned - sender tid",
@@ -67,6 +69,7 @@ state = {
     "used_s": 0,              # seconds counted before the current run
     "running_since": None,    # time.time() when the timer last (re)started
     "pause_since": None,
+    "reset_at": None,         # time.time() of the last RESET
 }
 events = []                   # newest last, capped below
 
@@ -100,7 +103,8 @@ def handle_message(message):
         elif message == "DONE":
             state.update(status="ferdig", running_since=None, pause_since=None)
         elif message == "RESET":
-            state.update(status="nullstilt", used_s=0, running_since=None, pause_since=None)
+            state.update(status="nullstilt", used_s=0, running_since=None, pause_since=None,
+                         reset_at=now)
 
 
 def serial_loop():
@@ -145,6 +149,9 @@ def allow_other_sites(response):
 @app.get("/api/status")
 def api_status():
     with lock:
+        # Same as the micro:bit screen: "nullstilt" only shows for a few seconds
+        if state["status"] == "nullstilt" and time.time() - state["reset_at"] >= RESET_SHOW_S:
+            state["status"] = "venter"
         used = state["used_s"]
         if state["running_since"]:
             used += time.time() - state["running_since"]
