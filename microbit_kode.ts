@@ -21,8 +21,9 @@ let pauseGrense = 30000
 let standardTimer = 8   // brukes hvis Pi-en ikke svarer
 
 // ---- SERVO-INNSTILLINGER ----
+// Hvis servoen surrer i en ende, når den ikke helt dit: flytt tallet litt inn
 let SERVO_MIN = 0
-let SERVO_MAX = 180
+let SERVO_MAX = 170
 
 music.setBuiltInSpeakerEnabled(false)
 serial.redirectToUSB()
@@ -56,6 +57,10 @@ function startKlokke(timer: number) {
 }
 
 function telefonNed() {
+    if (status == "ferdig") {
+        // Ferdig: telefonen må tas opp (nullstilles) før en ny runde kan starte
+        return
+    }
     if (pauset) {
         pauset = false
         start = control.millis()
@@ -81,6 +86,11 @@ function telefonOpp() {
     } else if (venterPaaPi) {
         venterPaaPi = false
         status = "venter"
+    } else if (status == "ferdig") {
+        // Telefonen tatt opp etter at tiden er ute: nullstill skiven
+        brukt = 0
+        status = "venter"
+        pins.servoWritePin(AnalogPin.P1, SERVO_MIN)
     }
 }
 
@@ -122,6 +132,8 @@ basic.forever(function () {
         if (gaatt >= total) {
             aktiv = false
             status = "ferdig"
+            // Slipp servoen så den ikke står og presser mot enden
+            pins.digitalWritePin(DigitalPin.P1, 0)
             serial.writeLine("DONE")
             radio.sendString("FERDIG")
         }
