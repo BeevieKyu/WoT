@@ -51,10 +51,6 @@
     </main>
 
     <script>
-      // index.html?seed -> made-up data, no Raspberry Pi needed (see seed.js)
-      if (new URLSearchParams(location.search).has('seed')) document.write('<script src="seed.js"><\/script>');
-    </script>
-    <script>
       // Data comes from the Pi's API: /api/settings and /api/events (see README.md)
       const $ = (id) => document.getElementById(id);
       const pad = (n) => String(n).padStart(2, '0');
