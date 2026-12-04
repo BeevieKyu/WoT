@@ -10,6 +10,7 @@
     POST /api/logout     -> logs out, forgets the statistics
     GET  /api/me         -> who is logged in (needs the token)
     GET  /api/events     -> logged-in user's messages since login (needs the token)
+    GET  /api/history    -> real events from logg.csv, the last ?days=7 days (Week tab)
     GET  /api/demo-history -> DEMO: a made-up year of nights built from logg.csv
     GET  /api/settings   -> {"hours": 8}
     POST /api/settings   -> send {"hours": 7.5} to change the sleep time
@@ -254,20 +255,41 @@ def api_events():
         return jsonify(list(reversed(user["events"]))[:limit])
 
 
+@app.get("/api/history")
+def api_history():
+    """REAL history for the Week tab: every event in logg.csv from the last ?days=7 days.
+    The log belongs to the device, not to a user, so nobody is remembered. Newest first,
+    same format as /api/events."""
+    days = request.args.get("days", default=7, type=int)
+    with lock:
+        if not current_user():
+            return not_logged_in()
+    if not LOG_FILE.exists():
+        return jsonify([])
+    since = datetime.now() - timedelta(days=days)
+    history = []
+    with LOG_FILE.open(newline="") as f:
+        for row in csv.DictReader(f):
+            if datetime.fromisoformat(row["tid"]) >= since:
+                history.append({"time": row["tid"], "message": row["melding"],
+                                "description": DESCRIPTIONS.get(row["melding"], "")})
+    return jsonify(list(reversed(history)))
+
+
 @app.get("/api/demo-history")
 def api_demo_history():
     """DEMO DATA for the Week/Month/Year tabs: a made-up year of nights.
 
     Each past night (some are skipped) gets a random real session from logg.csv,
-    moved to that evening. The same night always gets the same session, so the
-    numbers don't jump around when the page refreshes. Newest first, same format
-    as /api/events."""
+    moved to that evening. If logg.csv has no sessions yet, a made-up session is
+    used instead, so Week/Month/Year always have something to show. The same night
+    always gets the same session, so the numbers don't jump around when the page
+    refreshes. Newest first, same format as /api/events."""
     with lock:
         if not current_user():
             return not_logged_in()
+        goal_hours = settings["hours"]
     sessions = sessions_from_log()
-    if not sessions:
-        return jsonify([])
     fake = []
     today = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
     for days_ago in range(1, 366):
@@ -275,7 +297,7 @@ def api_demo_history():
         rng = random.Random(night.date().isoformat())
         if rng.random() < 0.15:                  # no session that night
             continue
-        session_events = rng.choice(sessions)
+        session_events = rng.choice(sessions) if sessions else made_up_session(rng, goal_hours)
         bedtime = night + timedelta(hours=22, minutes=rng.randrange(120))
         first = session_events[0][0]
         for t, message in session_events:
@@ -283,6 +305,36 @@ def api_demo_history():
                          "message": message, "description": DESCRIPTIONS.get(message, "")})
     fake.sort(key=lambda e: e["time"], reverse=True)
     return jsonify(fake)
+
+
+def made_up_session(rng, goal_hours):
+    """One made-up session as [(time, message)], following the micro:bit's rules: the
+    timer pauses while the phone is picked up, coming back within PAUSE_LIMIT_S keeps
+    going, staying away longer resets. About 60 % of the nights reach the goal."""
+    goal_s = goal_hours * MS_PER_HOUR / 1000      # phone-down time needed (real seconds)
+    t = datetime(2000, 1, 1)                      # moved to the right evening by the caller
+    events = [(t, "PHONE_ON")]
+    done = rng.random() < 0.6
+    pickups = int(rng.random() * rng.random() * 5) + (0 if done else 1)
+    # gave up: somewhere between 10 % and 95 % of the goal
+    span = goal_s if done else goal_s * (0.1 + rng.random() * 0.85)
+    down = 0.0
+    for i in range(pickups):
+        last = not done and i == pickups - 1
+        step = span / (pickups + 1 if done else pickups) * (0.6 + rng.random() * 0.6)
+        nxt = span if last else min(down + step, span * 0.95)
+        t += timedelta(seconds=nxt - down)
+        down = nxt
+        events.append((t, "PHONE_OFF"))
+        if last:
+            t += timedelta(seconds=PAUSE_LIMIT_S)
+            events.append((t, "RESET"))
+            return events
+        t += timedelta(seconds=rng.uniform(3, PAUSE_LIMIT_S - 5))
+        events.append((t, "PHONE_BACK"))
+    t += timedelta(seconds=goal_s - down)
+    events.append((t, "DONE"))
+    return events
 
 
 def sessions_from_log():

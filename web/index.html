@@ -93,6 +93,7 @@
         $('appView').hidden = false;
         loadGoal();
         loadEvents();
+        loadWeekHistory();
         loadDemoHistory();
       }
 
@@ -226,7 +227,8 @@
       // ---------- statistics ----------
       // A session starts with PHONE_ON and ends with DONE (goal reached) or RESET (gave up).
       let events = [];
-      let demoEvents = []; // DEMO: made-up past nights from the Pi's log (Week/Month/Year)
+      let weekEvents = []; // real events from the Pi's log, last 7 days (Week)
+      let demoEvents = []; // DEMO: made-up past nights (Month/Year)
       let days = 1;
 
       // Time the phone lay down: from PHONE_ON/PHONE_BACK until the next event
@@ -272,8 +274,10 @@
         if (days === 1)
           cutoff.setHours(0, 0, 0, 0); // today
         else cutoff.setDate(cutoff.getDate() - days);
-        // Day: only this session. Week/Month/Year: also the demo nights.
-        const sessions = sessionsSince(cutoff, days === 1 ? events : [...events, ...demoEvents]);
+        // Day: this login. Week: the real log on the Pi. Month/Year: made-up demo nights
+        // (plus this login), since there isn't that much real data yet.
+        const source = days === 1 ? events : days === 7 ? weekEvents : [...events, ...demoEvents];
+        const sessions = sessionsSince(cutoff, source);
 
         if (sessions.length === 0) {
           $('panel').innerHTML = `<p class="empty">No statistics yet</p>`;
@@ -470,6 +474,15 @@
         }
       }
 
+      async function loadWeekHistory() {
+        try {
+          weekEvents = await (await api('/api/history?days=7')).json();
+          if (days === 7) renderStats();
+        } catch {
+          /* keep the last week */
+        }
+      }
+
       async function loadDemoHistory() {
         try {
           demoEvents = await (await api('/api/demo-history')).json();
@@ -494,6 +507,7 @@
         if (!token) return;
         if (!editing) loadGoal();
         loadEvents();
+        loadWeekHistory();
       }, 5000);
     </script>
   </body>

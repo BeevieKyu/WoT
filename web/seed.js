@@ -78,6 +78,10 @@
     if (path.endsWith('/api/me')) return json({ username: 'Seed' });
     if (path.endsWith('/api/events')) return json(newestFirst(today));
     if (path.endsWith('/api/demo-history')) return json(newestFirst(history));
+    if (path.endsWith('/api/history')) {
+      const since = Date.now() - 7 * 86400000;
+      return json(newestFirst([...today, ...history].filter((e) => +e.time >= since)));
+    }
     if (path.endsWith('/api/logout')) return json({ ok: true });
     if (path.endsWith('/api/settings')) {
       if (options.method === 'POST') hours = JSON.parse(options.body).hours;
