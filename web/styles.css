@@ -542,10 +542,13 @@ h2 {
 }
 
 /* ---- computer: title and goal on the left, statistics on the right, no scrolling ---- */
-@media (min-width: 900px) {
-    /* everything a bit smaller on a computer: all rem sizes follow this */
+/* computer, and a phone or tablet held sideways: title and goal on the left, statistics on the right */
+@media (min-width: 900px), (orientation: landscape) and (min-width: 601px) {
+    /* everything a bit smaller on a computer: all rem sizes follow this,
+       and a short screen shrinks the whole page so it still fits without scrolling */
     html {
-        font-size: 14px;
+        font-size: min(14px, 2.4vh);
+        font-size: min(14px, 2.4dvh);
     }
 
     body {
@@ -636,23 +639,69 @@ h2 {
     }
 }
 
-/* phone: a little less height so everything fits on the screen */
+/* phone: smaller and a bit tighter so everything fits on the screen (iPhone 15 with Safari's bars) */
 @media (max-width: 600px) {
-    body {
-        padding-top: 5.25rem; /* the title stays clear of Log out */
-        padding-bottom: 1rem;
+    /* every size is in rem, so a short screen shrinks the whole page and it still fits without scrolling */
+    html {
+        font-size: min(16px, 2.15vh);
+        font-size: min(16px, 2.15dvh);
     }
 
-    /* same space above and below the sleeping goal (42px each) */
+    .logout {
+        top: 0.75rem;
+    }
+
+    body {
+        padding: 4rem 1.25rem 0.75rem; /* the title stays clear of Log out */
+    }
+
+    h1 {
+        font-size: 2.4rem;
+    }
+
+    h2 {
+        font-size: 1.25rem;
+    }
+
+    /* same space above and below the sleeping goal */
     .goal {
-        margin-top: 2.625rem;
+        margin-top: 2.4rem;
     }
 
     .stats {
-        margin-top: 0.625rem; /* + the empty message line under the clock */
+        margin-top: 2.4rem;
+    }
+
+    /* "Your new goal is saved!" floats in the gap under the clock instead of taking its own line */
+    .goal {
+        position: relative;
+    }
+
+    .message {
+        position: absolute;
+        left: 0;
+        right: 0;
+        margin-top: 0.2rem;
+        min-height: 0;
+    }
+
+    .digits,
+    .clock input {
+        font-size: 4.3rem;
+    }
+
+    .colon {
+        font-size: 3.9rem;
+        padding-bottom: 0.4rem;
     }
 
     .panel {
-        height: 300px;
+        height: 14.5rem; /* fits the Week/Year charts exactly */
+        padding: 1rem;
+        gap: 0.8rem;
+    }
+
+    .cols {
+        height: 5.3rem;
     }
 }
