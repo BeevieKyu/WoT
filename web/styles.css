@@ -31,9 +31,15 @@ body {
     min-height: 100%;
 }
 
+/* The background sits on <html> with a solid navy behind it, so there is never any
+   white: not when a phone bounces past the top/bottom, and not around its toolbars. */
+html {
+    background: #244355 linear-gradient(to bottom, var(--bg-top), var(--bg-bottom)) fixed;
+}
+
 body {
     min-height: 100vh;
-    background: linear-gradient(to bottom, var(--bg-top), var(--bg-bottom)) fixed;
+    min-height: 100dvh; /* the real visible height on phones */
     color: var(--text);
     font-family: "Inter", system-ui, sans-serif;
     text-align: center;

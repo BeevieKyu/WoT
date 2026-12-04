@@ -3,6 +3,7 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#2A4B5F"> <!-- phone browser bars in navy -->
     <meta name="description" content="A website for managing your Phone Bed">
     <title>The Phone Bed</title>
     <link rel="stylesheet" href="styles.css">
@@ -270,9 +271,8 @@
         if (days === 1)
           cutoff.setHours(0, 0, 0, 0); // today
         else cutoff.setDate(cutoff.getDate() - days);
-        // Day: this login. Week: the real log on the Pi. Month/Year: made-up demo nights
-        // (plus this login), since there isn't that much real data yet.
-        const source = days === 1 ? events : days === 7 ? weekEvents : [...events, ...demoEvents];
+        // Day: this login. Week: the real log on the Pi. Month/Year: only made-up demo nights.
+        const source = days === 1 ? events : days === 7 ? weekEvents : demoEvents;
         const sessions = sessionsSince(cutoff, source);
 
         if (sessions.length === 0) {
@@ -282,7 +282,7 @@
         const reached = sessions.filter((s) => s.done).length;
         const goal = goalHours ?? 8;
         let headline, sub;
-        if (sessions.length === 1) {
+        if (days === 1 && sessions.length === 1) {
           // Day with one night: just say how it went
           const s = sessions[0];
           headline = s.done
@@ -504,6 +504,7 @@
         if (!editing) loadGoal();
         loadEvents();
         loadWeekHistory();
+        if (!demoEvents.length) loadDemoHistory(); // try again if it didn't load at login
       }, 5000);
     </script>
   </body>
