@@ -20,6 +20,7 @@ Open: http://<pi-address>:5000 in a browser on the same network.
 import csv
 import glob
 import json
+import os
 import random
 import secrets
 import threading
@@ -34,7 +35,7 @@ HERE = Path(__file__).parent
 WEB_DIR = HERE / "web"
 LOG_FILE = HERE / "logg.csv"
 SETTINGS_FILE = HERE / "settings.json"
-PORT = 5000
+PORT = int(os.environ.get("PORT", 5000))  # on a Mac: PORT=8000 (AirPlay uses 5000)
 
 # Must match msPerTime in the micro:bit code (10000 = test mode, 3600000 = real hours)
 MS_PER_HOUR = 10000
@@ -321,7 +322,8 @@ def api_settings():
             settings["hours"] = hours
             save_settings(settings)
         print(f"Ny sovetid: {hours:g} timer", flush=True)
-    return jsonify(settings)
+    # ms_per_hour lets the website turn real time into goal hours (test mode is faster)
+    return jsonify({**settings, "ms_per_hour": MS_PER_HOUR})
 
 
 @app.get("/")

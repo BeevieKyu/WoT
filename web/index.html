@@ -1,471 +1,500 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Sovetimer</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
-<style>
-  :root {
-    --bg-top: #46325a;
-    --bg-bottom: #22142f;
-    --text: #ffffff;
-    --muted: #b8a6cc;
-    --accent: #63d9dc;
-    --card: #d9cee2;
-    --tab: #ad9dc0;
-    --card-text: #261a33;
-  }
-  * { box-sizing: border-box; }
-  html, body { margin: 0; min-height: 100%; }
-  body {
-    min-height: 100vh;
-    background: linear-gradient(to bottom, var(--bg-top), var(--bg-bottom)) fixed;
-    color: var(--text);
-    font-family: "Inter", system-ui, sans-serif;
-    text-align: center;
-    padding: 4.5rem 1.5rem 3rem;
-  }
-  main { max-width: 440px; margin: 0 auto; }
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="A website for managing your Phone Bed">
+    <title>The Phone Bed</title>
+    <link rel="stylesheet" href="styles.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+  </head>
+  <body>
+    <main>
+      <div id="appView" hidden>
+        <button class="logout" id="logout">Log out</button>
+        <div class="side">
+          <h1>Welcome, <span id="who"></span>!</h1>
+          <p class="intro">Change your goal or see your statistics</p>
 
-  h1 {
-    font-family: "Anton", Impact, sans-serif;
-    font-weight: 400;
-    font-size: 3rem;
-    line-height: 1.1;
-    margin: 0 0 .6rem;
-  }
-  .intro { font-size: 1.35rem; line-height: 1.4; margin: 0; }
+          <section class="goal">
+            <h2>Your current sleeping goal</h2>
+            <p class="hint" id="hint">Double click to change</p>
+            <div class="clock" id="clock" title="Double click to change">
+              <span class="digits" id="hh">08</span>
+              <span class="colon">:</span>
+              <span class="digits" id="mm">00</span>
+              <span class="unit">Hours</span>
+              <span></span>
+              <span class="unit">Minutes</span>
+            </div>
+            <p class="message" id="message"></p>
+          </section>
+        </div>
 
-  h2 { font-size: 1.6rem; font-weight: 700; margin: 0; }
-
-  /* ---- sleeping goal ---- */
-  .goal { margin-top: 4.5rem; }
-  .hint { color: var(--muted); font-size: 1.35rem; margin: .2rem 0 0; }
-  .clock {
-    display: inline-grid;
-    grid-template-columns: auto auto auto;
-    align-items: center;
-    color: var(--accent);
-    cursor: pointer;
-    user-select: none;
-    -webkit-user-select: none;
-    touch-action: manipulation;
-  }
-  .digits, .clock input {
-    font-family: "Inter", system-ui, sans-serif;
-    font-weight: 800;
-    font-size: 6rem;
-    line-height: 1;
-    letter-spacing: -.02em;
-    color: var(--accent);
-  }
-  .colon { font-weight: 800; font-size: 5.5rem; line-height: 1; padding: 0 .1rem .6rem; }
-  .clock input {
-    width: 2.4ch;
-    background: rgba(255, 255, 255, .08);
-    border: none;
-    border-bottom: 3px solid var(--accent);
-    border-radius: 8px;
-    text-align: center;
-    padding: 0;
-    outline: none;
-    -moz-appearance: textfield;
-    appearance: textfield;
-  }
-  .clock input::-webkit-inner-spin-button,
-  .clock input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
-  .unit { color: var(--accent); font-size: 1.35rem; margin-top: .3rem; }
-  .message { min-height: 1.4em; margin: .6rem 0 0; color: var(--muted); }
-  .message.error { color: #ffb4b4; }
-
-  /* ---- statistics ---- */
-  .stats { margin-top: 4.5rem; }
-  .card {
-    margin-top: 1rem;
-    background: var(--card);
-    color: var(--card-text);
-    border-radius: 18px;
-    overflow: hidden;
-  }
-  .tabs { display: grid; grid-template-columns: repeat(4, 1fr); }
-  .tabs button {
-    font: inherit;
-    font-size: 1.35rem;
-    color: var(--card-text);
-    background: var(--tab);
-    border: none;
-    border-left: 1px solid var(--card);
-    padding: .9rem 0;
-    cursor: pointer;
-  }
-  .tabs button:first-child { border-left: none; }
-  .tabs button[aria-selected="true"] { background: var(--card); font-weight: 700; }
-  .panel {
-    min-height: 296px;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    padding: 1.5rem;
-    gap: 1.2rem;
-  }
-  .empty { font-size: 1.75rem; margin: 0; }
-  .numbers { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; width: 100%; }
-  .number strong { display: block; font-size: 2.2rem; font-weight: 800; }
-  .number span { font-size: .95rem; }
-  .rate { font-size: 1.1rem; margin: 0; }
-
-  /* ---- login ---- */
-  .login { margin-top: 4.5rem; }
-  .login form { display: flex; flex-direction: column; gap: 1rem; margin-top: 1.5rem; }
-  .login input {
-    font: inherit;
-    font-size: 1.35rem;
-    padding: .8rem 1rem;
-    border: none;
-    border-radius: 12px;
-    background: var(--card);
-    color: var(--card-text);
-    text-align: center;
-  }
-  .btn {
-    font: inherit;
-    font-size: 1.35rem;
-    font-weight: 700;
-    padding: .8rem 1rem;
-    border: none;
-    border-radius: 12px;
-    background: var(--accent);
-    color: var(--card-text);
-    cursor: pointer;
-  }
-  .logout {
-    position: absolute;
-    top: 1rem;
-    right: 1rem;
-    font: inherit;
-    font-size: 1rem;
-    padding: .4rem .9rem;
-    border: 1px solid var(--muted);
-    border-radius: 999px;
-    background: transparent;
-    color: var(--muted);
-    cursor: pointer;
-  }
-  [hidden] { display: none !important; }
-
-  @media (max-width: 400px) {
-    h1 { font-size: 2.5rem; }
-    .intro, .hint, .unit, .tabs button { font-size: 1.1rem; }
-    .digits, .clock input { font-size: 4.8rem; }
-    .colon { font-size: 4.4rem; }
-  }
-</style>
-</head>
-<body>
-<main>
-<!-- Login: shown until someone logs in, and again when they log out or get thrown out -->
-<section class="login" id="loginView" hidden>
-  <h1>The Phone Bed</h1>
-  <p class="intro">Login to see your sleeping goal and statistics</p>
-  <form id="loginForm">
-    <input id="username" autocomplete="off" placeholder="Name" aria-label="Session name" required>
-    <button class="btn" type="submit">Start</button>
-  </form>
-  <p class="message error" id="loginMessage"></p>
-</section>
-
-<div id="appView" hidden>
-  <button class="logout" id="logout">Log out</button>
-  <h1>Welcome, <span id="who"></span>!</h1>
-  <p class="intro">Here you can change your sleeping goal and check your sleeping statistics</p>
-
-  <section class="goal">
-    <h2>Your current sleeping goal</h2>
-    <p class="hint" id="hint">Double click to change</p>
-    <div class="clock" id="clock" title="Double click to change">
-      <span class="digits" id="hh">08</span>
-      <span class="colon">:</span>
-      <span class="digits" id="mm">00</span>
-      <span class="unit">Hours</span>
-      <span></span>
-      <span class="unit">Minutes</span>
-    </div>
-    <p class="message" id="message"></p>
-  </section>
-
-  <section class="stats">
-    <h2>Your statistics</h2>
-    <div class="card">
-      <div class="tabs" role="tablist">
-        <button role="tab" data-days="1" aria-selected="true">Day</button>
-        <button role="tab" data-days="7" aria-selected="false">Week</button>
-        <button role="tab" data-days="30" aria-selected="false">Month</button>
-        <button role="tab" data-days="365" aria-selected="false">Year</button>
+        <section class="stats">
+          <h2>Your statistics</h2>
+          <div class="card">
+            <div class="tabs" role="tablist">
+              <button role="tab" id="tab-day" aria-controls="panel" data-days="1" aria-selected="true">Day</button>
+              <button role="tab" id="tab-week" aria-controls="panel" data-days="7" aria-selected="false">Week</button>
+              <button role="tab" id="tab-month" aria-controls="panel" data-days="30" aria-selected="false">Month</button>
+              <button role="tab" id="tab-year" aria-controls="panel" data-days="365" aria-selected="false">Year</button>
+            </div>
+            <div class="panel" id="panel" role="tabpanel" aria-labelledby="tab-day">
+              <p class="empty">No statistics yet</p>
+            </div>
+          </div>
+        </section>
       </div>
-      <div class="panel" id="panel" role="tabpanel">
-        <p class="empty">No statistics yet</p>
+    </main>
+
+    <script>
+      // index.html?seed -> made-up data, no Raspberry Pi needed (see seed.js)
+      if (new URLSearchParams(location.search).has('seed')) document.write('<script src="seed.js"><\/script>');
+    </script>
+    <script>
+      // Data comes from the Pi's API: /api/settings and /api/events (see README.md)
+      const $ = (id) => document.getElementById(id);
+      const pad = (n) => String(n).padStart(2, '0');
+
+      // ---------- login ----------
+      // Logging in happens on login.html, which saves the Pi's token. It's sent with every
+      // request; when someone else logs in (or we log out) the Pi answers 401 and we go back
+      // to login.html.
+      let token = localStorage.getItem('token');
+
+      class LoggedOut extends Error {}
+
+      async function api(path, options = {}) {
+        const res = await fetch(path, {
+          ...options,
+          headers: { ...options.headers, Authorization: `Bearer ${token}` }
+        });
+        if (res.status === 401) {
+          const data = await res.json().catch(() => ({}));
+          showLogin(data.message);
+          throw new LoggedOut();
+        }
+        return res;
+      }
+
+      function showLogin(message = '') {
+        token = null;
+        localStorage.removeItem('token');
+        if (message) sessionStorage.setItem('loginMessage', message);
+        location.replace('login.html');
+      }
+
+      function showApp(username) {
+        // Always a capital first letter, however it was typed: "tUVA" -> "Tuva"
+        $('who').textContent = username.charAt(0).toUpperCase() + username.slice(1).toLowerCase();
+        $('appView').hidden = false;
+        loadGoal();
+        loadEvents();
+        loadDemoHistory();
+      }
+
+      $('logout').addEventListener('click', async () => {
+        try {
+          await api('/api/logout', { method: 'POST' });
+        } catch {}
+        showLogin();
+      });
+
+      async function checkLogin() {
+        if (!token) return showLogin();
+        try {
+          const data = await (await api('/api/me')).json();
+          showApp(data.username);
+        } catch (e) {
+          if (!(e instanceof LoggedOut)) showLogin("Can't reach the sleep timer");
+        }
+      }
+
+      // ---------- sleeping goal ----------
+      let goalHours = null;
+      // How many real milliseconds one "hour" is on the micro:bit (10000 in test mode)
+      let msPerHour = 3600000;
+      let editing = false;
+
+      function showGoal(hours) {
+        goalHours = hours;
+        if (editing) return;
+        const total = Math.round(hours * 60);
+        $('hh').textContent = pad(Math.floor(total / 60));
+        $('mm').textContent = pad(total % 60);
+      }
+
+      function setMessage(text, isError = false) {
+        $('message').textContent = text;
+        $('message').classList.toggle('error', isError);
+      }
+
+      async function loadGoal() {
+        try {
+          const data = await (await fetch('/api/settings')).json();
+          const changed = data.hours !== goalHours || (data.ms_per_hour ?? 3600000) !== msPerHour;
+          msPerHour = data.ms_per_hour ?? 3600000;
+          showGoal(data.hours);
+          if (changed) renderStats(); // the charts use the goal and the time scale
+        } catch {
+          setMessage("Can't reach the sleep timer", true);
+        }
+      }
+
+      function startEditing() {
+        if (editing) return;
+        editing = true;
+        const total = Math.round((goalHours ?? 8) * 60);
+        $('hh').innerHTML =
+          `<input id="inH" type="number" inputmode="numeric" min="0" max="24" value="${pad(Math.floor(total / 60))}" aria-label="Hours">`;
+        $('mm').innerHTML =
+          `<input id="inM" type="number" inputmode="numeric" min="0" max="59" step="5" value="${pad(total % 60)}" aria-label="Minutes">`;
+        $('hint').textContent = 'Press Enter to save, Esc to cancel';
+        setMessage('');
+        $('inH').focus();
+        $('inH').select();
+      }
+
+      function stopEditing() {
+        editing = false;
+        $('hint').textContent = 'Double click to change';
+        showGoal(goalHours ?? 8);
+      }
+
+      async function saveGoal() {
+        const h = parseInt($('inH').value || '0', 10);
+        const m = parseInt($('inM').value || '0', 10);
+        if (isNaN(h) || isNaN(m) || m < 0 || m > 59 || h < 0) {
+          setMessage('Minutes must be between 0 and 59', true);
+          return;
+        }
+        const hours = h + m / 60;
+        if (hours <= 0 || hours > 24) {
+          setMessage('The goal must be between 00:01 and 24:00', true);
+          return;
+        }
+        try {
+          const res = await api('/api/settings', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ hours })
+          });
+          const data = await res.json();
+          if (!res.ok) {
+            setMessage(data.error, true);
+            return;
+          }
+          goalHours = data.hours;
+          stopEditing();
+          setMessage('Your new goal is saved!');
+        } catch (e) {
+          if (e instanceof LoggedOut) return;
+          setMessage("Couldn't save – can't reach the sleep timer", true);
+        }
+      }
+
+      // Detect double click/tap by timing clicks, so it also works on phones.
+      let lastClick = 0;
+      $('clock').addEventListener('click', () => {
+        const now = Date.now();
+        if (now - lastClick < 400) startEditing();
+        lastClick = now;
+      });
+
+      $('clock').addEventListener('keydown', (e) => {
+        if (!editing) return;
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          saveGoal();
+        }
+        if (e.key === 'Escape') {
+          stopEditing();
+          setMessage('');
+        }
+      });
+
+      // Save when focus leaves both inputs (e.g. tapping elsewhere on a phone)
+      $('clock').addEventListener('focusout', () => {
+        setTimeout(() => {
+          if (editing && !$('clock').contains(document.activeElement)) saveGoal();
+        }, 0);
+      });
+
+      // ---------- statistics ----------
+      // A session starts with PHONE_ON and ends with DONE (goal reached) or RESET (gave up).
+      let events = [];
+      let demoEvents = []; // DEMO: made-up past nights from the Pi's log (Week/Month/Year)
+      let days = 1;
+
+      // Time the phone lay down: from PHONE_ON/PHONE_BACK until the next event
+      function downMs(evts) {
+        let ms = 0;
+        evts.forEach((e, i) => {
+          const next = evts[i + 1];
+          if (next && (e.message === 'PHONE_ON' || e.message === 'PHONE_BACK')) ms += next.t - e.t;
+        });
+        return ms;
+      }
+
+      // 7.5 -> "7 h 30 min"
+      function fmtHours(h) {
+        const min = Math.round(h * 60);
+        if (min < 60) return `${min} min`;
+        return min % 60 ? `${Math.floor(min / 60)} h ${min % 60} min` : `${min / 60} h`;
+      }
+
+      function sessionsSince(cutoff, list) {
+        const sessions = [];
+        let current = null;
+        for (const e of [...list].reverse()) {
+          // oldest first
+          const t = new Date(e.time);
+          if (e.message === 'PHONE_ON') current = { start: t, pauses: 0, events: [] };
+          if (!current) continue;
+          current.events.push({ t, message: e.message }); // for the Day timeline
+          if (e.message === 'PHONE_OFF') current.pauses++;
+          else if (e.message === 'DONE' || e.message === 'RESET') {
+            current.done = e.message === 'DONE';
+            current.end = t;
+            current.hours = downMs(current.events) / msPerHour;
+            if (current.start >= cutoff) sessions.push(current);
+            current = null;
+          }
+        }
+        return sessions;
+      }
+
+      function renderStats() {
+        const cutoff = new Date();
+        if (days === 1)
+          cutoff.setHours(0, 0, 0, 0); // today
+        else cutoff.setDate(cutoff.getDate() - days);
+        // Day: only this session. Week/Month/Year: also the demo nights.
+        const sessions = sessionsSince(cutoff, days === 1 ? events : [...events, ...demoEvents]);
+
+        if (sessions.length === 0) {
+          $('panel').innerHTML = `<p class="empty">No statistics yet</p>`;
+          return;
+        }
+        const reached = sessions.filter((s) => s.done).length;
+        const goal = goalHours ?? 8;
+        let headline, sub;
+        if (sessions.length === 1) {
+          // Day with one night: just say how it went
+          const s = sessions[0];
+          headline = s.done
+            ? `<strong class="ok">Goal reached ✓</strong>`
+            : `<strong class="missed">Gave up</strong>`;
+          // how close you got, only interesting if you gave up
+          sub = s.done ? '' : `Phone down ${fmtHours(s.hours)} of ${fmtHours(goal)}`;
+        } else {
+          headline = `<strong>${Math.round((reached / sessions.length) * 100)}%</strong> goal reached`;
+          const avg = sessions.reduce((sum, s) => sum + s.hours, 0) / sessions.length;
+          sub = `Average time per night: ${fmtHours(avg)}`;
+        }
+        $('panel').innerHTML = `
+    <div class="summary">
+      <p class="headline">${headline}</p>
+      ${sub ? `<p class="sub">${sub}</p>` : ''}
+    </div>
+    ${days > 1 ? barChart(sessions) : timeline(sessions)}`;
+      }
+
+      // ---------- bar chart: hours the phone lay down ----------
+      // Week/Month: one bar per night, colored by goal reached or not.
+      // Year: one bar per month, nights goal reached / gave up.
+      function chartBuckets(sessions) {
+        const now = new Date();
+        const buckets = [];
+        if (days === 365) {
+          for (let i = 11; i >= 0; i--) {
+            const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+            buckets.push({
+              match: (t) => t.getFullYear() === d.getFullYear() && t.getMonth() === d.getMonth(),
+              label: d.toLocaleDateString('en-GB', { month: 'narrow' }),
+              name: d.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })
+            });
+          }
+        } else {
+          for (let i = days - 1; i >= 0; i--) {
+            const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
+            buckets.push({
+              match: (t) => t.toDateString() === d.toDateString(),
+              label: days === 7 ? d.toLocaleDateString('en-GB', { weekday: 'short' }) : i % 5 === 0 ? String(d.getDate()) : '',
+              name: d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })
+            });
+          }
+        }
+        for (const b of buckets) {
+          const inside = sessions.filter((s) => b.match(s.start));
+          b.nights = inside.length;
+          if (!inside.length) {
+            b.hours = 0;
+            b.tip = `${b.name}: no night logged`;
+          } else if (days === 365) {
+            // Year: nights that reached the goal, with the nights you gave up on on top
+            b.ok = inside.filter((s) => s.done).length;
+            b.missed = inside.length - b.ok;
+            b.tip = `${b.name}: goal reached ${b.ok} of ${inside.length} nights`;
+          } else {
+            // more than one session the same evening: show the longest
+            const best = inside.reduce((a, s) => (s.hours > a.hours ? s : a));
+            b.hours = best.hours;
+            b.color = best.done ? 'ok' : 'missed';
+            b.tip = `${b.name}: ${fmtHours(b.hours)}, ${best.done ? 'goal reached' : 'gave up'}`;
+          }
+        }
+        return buckets;
+      }
+
+      function barChart(sessions) {
+        const buckets = chartBuckets(sessions);
+        const goal = goalHours ?? 8;
+        const year = days === 365;
+        // Week/Month: hours (top of the scale at least the goal). Year: number of nights.
+        const max = year
+          ? Math.max(1, ...buckets.map((b) => b.nights))
+          : Math.ceil(Math.max(goal, ...buckets.map((b) => b.hours)));
+        const bars = buckets
+          .map((b) => {
+            let segs = '';
+            if (year) {
+              if (b.missed) segs += `<span class="seg missed" style="height:${(b.missed / max) * 100}%"></span>`;
+              if (b.ok) segs += `<span class="seg ok" style="height:${(b.ok / max) * 100}%"></span>`;
+            } else if (b.nights) {
+              const h = (b.hours / max) * 100;
+              segs = `<span class="seg ${b.color} ${h < 2 ? 'stub' : ''}" style="height:${h}%"></span>`;
+            }
+            return `<div class="col" tabindex="0" data-tip="${b.tip}" aria-label="${b.tip}">
+              <div class="bar">${segs}</div><span class="xlabel">${b.label}</span></div>`;
+          })
+          .join('');
+        const line = year
+          ? `<div class="goal-line" style="--f:1"><span>${max} nights</span></div>`
+          : `<div class="goal-line" style="--f:${goal / max}"><span>Goal ${fmtHours(goal)}</span></div>`;
+        return `
+    <div class="chart">
+      <div class="plot">
+        <div class="cols ${days === 30 ? 'dense' : ''}">
+          ${line}
+          ${bars}
+        </div>
+        <div class="tip" hidden></div>
       </div>
-    </div>
-  </section>
-</div>
-</main>
+      <div class="chart-head">
+        <div class="legend">
+          <span><i class="ok"></i>Goal reached</span>
+          <span><i class="missed"></i>Gave up</span>
+        </div>
+      </div>
+    </div>`;
+      }
 
-<script>
-// Data comes from the Pi's API: /api/settings and /api/events (see README.md)
-const $ = id => document.getElementById(id);
-const pad = n => String(n).padStart(2, "0");
+      // ---------- Day: timeline of each session (phone down / picked up) ----------
+      function timeline(sessions) {
+        const rows = sessions
+          .map((s) => {
+            const total = s.end - s.start || 1;
+            // Short sessions (test mode) show seconds too
+            const opts = { hour: '2-digit', minute: '2-digit', ...(total < 10 * 60000 ? { second: '2-digit' } : {}) };
+            const clock = (t) => t.toLocaleTimeString('en-GB', opts);
+            // Phone down from PHONE_ON/PHONE_BACK, picked up from PHONE_OFF, until the next event
+            const segs = [];
+            s.events.forEach((e, i) => {
+              const next = s.events[i + 1];
+              if (!next) return;
+              const up = e.message === 'PHONE_OFF';
+              const left = ((e.t - s.start) / total) * 100;
+              const width = ((next.t - e.t) / total) * 100;
+              const tip = `${up ? 'Picked up' : 'Phone down'} ${clock(e.t)}–${clock(next.t)} (${fmtHours((next.t - e.t) / msPerHour)})`;
+              segs.push(`<span class="span ${up ? 'missed' : 'ok'}" style="left:${left}%;width:${width}%"
+                tabindex="0" data-tip="${tip}" aria-label="${tip}"></span>`);
+            });
+            return `
+      <div class="plot timeline">
+        <div class="track">${segs.join('')}</div>
+        <div class="ends">
+          <span>${clock(s.start)}</span>
+          <span>${clock(s.end)}</span>
+        </div>
+        <div class="tip" hidden></div>
+      </div>`;
+          })
+          .join('');
+        return `
+    <div class="chart">
+      ${rows}
+      <div class="chart-head">
+        <div class="legend">
+          <span><i class="ok"></i>Phone down</span>
+          <span><i class="missed"></i>Picked up</span>
+        </div>
+      </div>
+    </div>`;
+      }
 
-// ---------- login ----------
-// The Pi gives a token at login. It's sent with every request; when someone else
-// logs in (or we log out) the Pi answers 401 and we go back to the login screen.
-let token = localStorage.getItem("token");
+      // Tooltip for the bars and the timeline (mouse, touch and keyboard)
+      function showTip(col) {
+        if (!col) return;
+        const tip = col.closest('.plot').querySelector('.tip');
+        tip.textContent = col.dataset.tip;
+        tip.hidden = false;
+        const plot = col.closest('.plot').getBoundingClientRect();
+        const r = col.getBoundingClientRect();
+        const x = Math.min(Math.max(r.left + r.width / 2 - plot.left, tip.offsetWidth / 2), plot.width - tip.offsetWidth / 2);
+        tip.style.left = `${x}px`;
+      }
+      function hideTip() {
+        document.querySelectorAll('.plot .tip').forEach((t) => (t.hidden = true));
+      }
+      $('panel').addEventListener('pointerover', (e) => {
+        const col = e.target.closest('[data-tip]');
+        col ? showTip(col) : hideTip();
+      });
+      $('panel').addEventListener('pointerleave', hideTip);
+      $('panel').addEventListener('focusin', (e) => {
+        const col = e.target.closest('[data-tip]');
+        if (col) showTip(col);
+      });
+      $('panel').addEventListener('focusout', hideTip);
 
-class LoggedOut extends Error {}
+      async function loadEvents() {
+        try {
+          events = await (await api('/api/events?limit=200')).json();
+          renderStats();
+        } catch {
+          /* keep the last statistics */
+        }
+      }
 
-async function api(path, options = {}) {
-  const res = await fetch(path, {
-    ...options,
-    headers: { ...options.headers, Authorization: `Bearer ${token}` },
-  });
-  if (res.status === 401) {
-    const data = await res.json().catch(() => ({}));
-    showLogin(data.message);
-    throw new LoggedOut();
-  }
-  return res;
-}
+      async function loadDemoHistory() {
+        try {
+          demoEvents = await (await api('/api/demo-history')).json();
+          renderStats();
+        } catch {
+          /* no demo data, the tabs just show this session */
+        }
+      }
 
-function showLogin(message = "") {
-  token = null;
-  localStorage.removeItem("token");
-  events = [];                                  // forget the old user's statistics
-  demoEvents = [];
-  renderStats();
-  stopEditing();
-  setMessage("");
-  $("appView").hidden = true;
-  $("loginView").hidden = false;
-  $("loginMessage").textContent = message;
-}
+      document.querySelectorAll('.tabs button').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.tabs button').forEach((b) => b.setAttribute('aria-selected', b === btn));
+          $('panel').setAttribute('aria-labelledby', btn.id);
+          days = Number(btn.dataset.days);
+          renderStats();
+        });
+      });
 
-function showApp(username) {
-  $("who").textContent = username;
-  $("loginView").hidden = true;
-  $("appView").hidden = false;
-  $("loginMessage").textContent = "";
-  loadGoal();
-  loadEvents();
-  loadDemoHistory();
-}
-
-// Start a session with the name typed in. The Pi forgets it when the session ends.
-$("loginForm").addEventListener("submit", async e => {
-  e.preventDefault();
-  try {
-    const res = await fetch("/api/login", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ username: $("username").value }),
-    });
-    const data = await res.json();
-    if (!res.ok) { $("loginMessage").textContent = data.message; return; }
-    token = data.token;
-    localStorage.setItem("token", token);
-    $("username").value = "";
-    showApp(data.username);
-  } catch {
-    $("loginMessage").textContent = "Can't reach the sleep timer";
-  }
-});
-
-$("logout").addEventListener("click", async () => {
-  try { await api("/api/logout", { method: "POST" }); } catch {}
-  showLogin();
-});
-
-async function checkLogin() {
-  if (!token) return showLogin();
-  try {
-    const data = await (await api("/api/me")).json();
-    showApp(data.username);
-  } catch (e) {
-    if (!(e instanceof LoggedOut)) showLogin("Can't reach the sleep timer");
-  }
-}
-
-// ---------- sleeping goal ----------
-let goalHours = null;
-let editing = false;
-
-function showGoal(hours) {
-  goalHours = hours;
-  if (editing) return;
-  const total = Math.round(hours * 60);
-  $("hh").textContent = pad(Math.floor(total / 60));
-  $("mm").textContent = pad(total % 60);
-}
-
-function setMessage(text, isError = false) {
-  $("message").textContent = text;
-  $("message").classList.toggle("error", isError);
-}
-
-async function loadGoal() {
-  try {
-    const data = await (await fetch("/api/settings")).json();
-    showGoal(data.hours);
-  } catch {
-    setMessage("Can't reach the sleep timer", true);
-  }
-}
-
-function startEditing() {
-  if (editing) return;
-  editing = true;
-  const total = Math.round((goalHours ?? 8) * 60);
-  $("hh").innerHTML = `<input id="inH" type="number" inputmode="numeric" min="0" max="24" value="${pad(Math.floor(total / 60))}" aria-label="Hours">`;
-  $("mm").innerHTML = `<input id="inM" type="number" inputmode="numeric" min="0" max="59" step="5" value="${pad(total % 60)}" aria-label="Minutes">`;
-  $("hint").textContent = "Press Enter to save, Esc to cancel";
-  setMessage("");
-  $("inH").focus();
-  $("inH").select();
-}
-
-function stopEditing() {
-  editing = false;
-  $("hint").textContent = "Double click to change";
-  showGoal(goalHours ?? 8);
-}
-
-async function saveGoal() {
-  const h = parseInt($("inH").value || "0", 10);
-  const m = parseInt($("inM").value || "0", 10);
-  if (isNaN(h) || isNaN(m) || m < 0 || m > 59 || h < 0) {
-    setMessage("Minutes must be between 0 and 59", true);
-    return;
-  }
-  const hours = h + m / 60;
-  if (hours <= 0 || hours > 24) {
-    setMessage("The goal must be between 00:01 and 24:00", true);
-    return;
-  }
-  try {
-    const res = await api("/api/settings", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ hours }),
-    });
-    const data = await res.json();
-    if (!res.ok) { setMessage(data.error, true); return; }
-    goalHours = data.hours;
-    stopEditing();
-    setMessage("Saved! It applies the next time you put your phone down.");
-  } catch (e) {
-    if (e instanceof LoggedOut) return;
-    setMessage("Couldn't save – can't reach the sleep timer", true);
-  }
-}
-
-// Detect double click/tap by timing clicks, so it also works on phones.
-let lastClick = 0;
-$("clock").addEventListener("click", () => {
-  const now = Date.now();
-  if (now - lastClick < 400) startEditing();
-  lastClick = now;
-});
-
-$("clock").addEventListener("keydown", e => {
-  if (!editing) return;
-  if (e.key === "Enter") { e.preventDefault(); saveGoal(); }
-  if (e.key === "Escape") { stopEditing(); setMessage(""); }
-});
-
-// Save when focus leaves both inputs (e.g. tapping elsewhere on a phone)
-$("clock").addEventListener("focusout", () => {
-  setTimeout(() => {
-    if (editing && !$("clock").contains(document.activeElement)) saveGoal();
-  }, 0);
-});
-
-// ---------- statistics ----------
-// A session starts with PHONE_ON and ends with DONE (goal reached) or RESET (gave up).
-let events = [];
-let demoEvents = [];   // DEMO: made-up past nights from the Pi's log (Week/Month/Year)
-let days = 1;
-
-function sessionsSince(cutoff, list) {
-  const sessions = [];
-  let current = null;
-  for (const e of [...list].reverse()) {            // oldest first
-    const t = new Date(e.time);
-    if (e.message === "PHONE_ON") current = { start: t, pauses: 0 };
-    else if (!current) continue;
-    else if (e.message === "PHONE_OFF") current.pauses++;
-    else if (e.message === "DONE" || e.message === "RESET") {
-      current.done = e.message === "DONE";
-      if (current.start >= cutoff) sessions.push(current);
-      current = null;
-    }
-  }
-  return sessions;
-}
-
-function renderStats() {
-  const cutoff = new Date();
-  if (days === 1) cutoff.setHours(0, 0, 0, 0);       // today
-  else cutoff.setDate(cutoff.getDate() - days);
-  // Day: only this session. Week/Month/Year: also the demo nights.
-  const sessions = sessionsSince(cutoff, days === 1 ? events : [...events, ...demoEvents]);
-
-  if (sessions.length === 0) {
-    $("panel").innerHTML = `<p class="empty">No statistics yet</p>`;
-    return;
-  }
-  const reached = sessions.filter(s => s.done).length;
-  const pauses = sessions.reduce((sum, s) => sum + s.pauses, 0);
-  $("panel").innerHTML = `
-    <div class="numbers">
-      <div class="number"><strong>${sessions.length}</strong><span>Nights</span></div>
-      <div class="number"><strong>${reached}</strong><span>Goal reached</span></div>
-      <div class="number"><strong>${pauses}</strong><span>Phone pickups</span></div>
-    </div>
-    <p class="rate">You reached your goal <strong>${Math.round(reached / sessions.length * 100)}%</strong> of the time</p>`;
-}
-
-async function loadEvents() {
-  try {
-    events = await (await api("/api/events?limit=200")).json();
-    renderStats();
-  } catch { /* keep the last statistics */ }
-}
-
-async function loadDemoHistory() {
-  try {
-    demoEvents = await (await api("/api/demo-history")).json();
-    renderStats();
-  } catch { /* no demo data, the tabs just show this session */ }
-}
-
-document.querySelectorAll(".tabs button").forEach(btn => {
-  btn.addEventListener("click", () => {
-    document.querySelectorAll(".tabs button")
-      .forEach(b => b.setAttribute("aria-selected", b === btn));
-    days = Number(btn.dataset.days);
-    renderStats();
-  });
-});
-
-checkLogin();
-// Every 5 s: refresh, and notice if someone else has logged in (we get thrown out)
-setInterval(() => {
-  if (!token) return;
-  if (!editing) loadGoal();
-  loadEvents();
-}, 5000);
-</script>
-</body>
+      checkLogin();
+      // Every 5 s: refresh, and notice if someone else has logged in (we get thrown out)
+      setInterval(() => {
+        if (!token) return;
+        if (!editing) loadGoal();
+        loadEvents();
+      }, 5000);
+    </script>
+  </body>
 </html>

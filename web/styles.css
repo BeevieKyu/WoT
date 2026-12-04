@@ -1,0 +1,652 @@
+:root {
+    /* the main colors: navy background, blue, cream and yellow details */
+    --navy: #2A4B5F;
+    --blue: #508FAA;
+    --cream: #FFFBEE;
+    --yellow: #FFECBA;
+
+    --bg-top: var(--navy);
+    --bg-bottom: #1f3a4a;  /* a touch darker at the bottom */
+    --text: var(--cream);
+    --muted: #a9c6d4;       /* quieter text: light blue */
+    --accent: var(--yellow); /* clock */
+    --card: var(--cream);  /* login input */
+    --card-text: var(--navy);
+    /* statistics: their own colors */
+    --ok: #ecb84b;          /* goal reached / phone down: gold */
+    --missed: #cc4462;      /* gave up / picked up: dark red-pink */
+    --ok-text: var(--cream); /* "63% goal reached" / "Goal reached" in white */
+    --missed-text: #f28ba2; /* the pink, light enough to read as text */
+    --glass: rgba(80, 143, 170, .14); /* blue-tinted glass */
+    --line: rgba(255, 236, 186, .16);
+}
+
+* {
+    box-sizing: border-box;
+}
+
+html,
+body {
+    margin: 0;
+    min-height: 100%;
+}
+
+body {
+    min-height: 100vh;
+    background: linear-gradient(to bottom, var(--bg-top), var(--bg-bottom)) fixed;
+    color: var(--text);
+    font-family: "Inter", system-ui, sans-serif;
+    text-align: center;
+    padding: 4.5rem 1.5rem 2rem;
+}
+
+main {
+    max-width: 440px;
+    margin: 0 auto;
+}
+
+/* ---- night sky: a few stars ---- */
+body::after {
+    content: "";
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 2px;
+    height: 2px;
+    border-radius: 50%;
+    background: transparent;
+    box-shadow:
+        12vw 9vh var(--cream), 24vw 22vh rgba(255, 251, 238, .6), 38vw 6vh var(--yellow),
+        58vw 15vh rgba(255, 251, 238, .5), 72vw 30vh var(--cream), 90vw 40vh rgba(255, 236, 186, .7),
+        6vw 38vh rgba(255, 251, 238, .5), 16vw 62vh var(--yellow), 84vw 68vh rgba(255, 251, 238, .6),
+        94vw 84vh var(--cream), 4vw 88vh rgba(255, 236, 186, .6), 64vw 92vh rgba(255, 251, 238, .4),
+        30vw 3vh rgba(255, 251, 238, .7), 47vw 27vh rgba(255, 251, 238, .4), 80vw 4vh var(--cream),
+        97vw 18vh rgba(255, 236, 186, .6), 9vw 21vh rgba(255, 251, 238, .5), 68vw 47vh rgba(255, 251, 238, .45),
+        3vw 55vh var(--cream), 27vw 46vh rgba(255, 236, 186, .5), 88vw 55vh rgba(255, 251, 238, .5),
+        43vw 72vh rgba(255, 251, 238, .35), 75vw 79vh var(--yellow), 22vw 79vh rgba(255, 251, 238, .55),
+        52vw 97vh rgba(255, 236, 186, .5), 36vw 88vh rgba(255, 251, 238, .45), 98vw 96vh rgba(255, 251, 238, .5),
+        11vw 97vh var(--cream), 61vw 2vh rgba(255, 251, 238, .5), 85vw 25vh rgba(255, 251, 238, .35),
+        19vw 33vh rgba(255, 251, 238, .3), 79vw 92vh rgba(255, 236, 186, .45), 2vw 72vh rgba(255, 251, 238, .4);
+    pointer-events: none;
+    z-index: -1; /* behind everything */
+}
+
+
+h1 #who {
+    color: var(--yellow);
+}
+
+h1 {
+    font-family: "Anton", Impact, sans-serif;
+    font-weight: 400;
+    font-size: 3rem;
+    line-height: 1.1;
+    margin: 0 0 0.6rem;
+}
+
+.intro {
+    font-size: 1.35rem;
+    line-height: 1.4;
+    margin: 0;
+}
+
+h2 {
+    font-size: 1.4rem;
+    font-weight: 700;
+    margin: 0;
+}
+
+/* ---- sleeping goal ---- */
+.goal {
+    margin-top: 3rem;
+}
+
+.hint {
+    color: var(--muted);
+    font-size: 1.35rem;
+    margin: 0.2rem 0 0;
+    white-space: nowrap; /* the edit hint is longer: never wrap, so the clock doesn't move */
+}
+
+.clock {
+    display: inline-grid;
+    grid-template-columns: auto auto auto;
+    align-items: center;
+    color: var(--accent);
+    cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: manipulation;
+}
+
+.digits,
+.clock input {
+    font-family: "Inter", system-ui, sans-serif;
+    font-variant-numeric: tabular-nums; /* every digit equally wide: "11" and "88" take the same space */
+    font-weight: 800;
+    font-size: 6rem;
+    line-height: 1;
+    letter-spacing: -0.02em;
+    color: var(--accent);
+}
+
+.colon {
+    font-weight: 800;
+    font-size: 5.5rem;
+    line-height: 1;
+    padding: 0 0.1rem 0.6rem;
+}
+
+/* The digits always take the same box, shown or edited, so nothing moves on double click */
+.digits {
+    display: block;
+    width: 2ch; /* two digits */
+    height: 1em;
+    text-align: center;
+}
+
+.clock input {
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    font: inherit; /* exactly the same size as the digits */
+    letter-spacing: inherit;
+    background: rgba(255, 255, 255, .08);
+    border: none;
+    box-shadow: inset 0 -3px 0 var(--accent); /* underline without taking space */
+    border-radius: 8px;
+    text-align: center;
+    padding: 0;
+    outline: none;
+    -moz-appearance: textfield;
+    appearance: textfield;
+}
+
+.clock input::-webkit-inner-spin-button,
+.clock input::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+}
+
+.unit {
+    color: var(--accent); /* same light yellow as the clock */
+    font-size: 1.35rem;
+    margin-top: -0.3rem; /* close to the digits (they have empty space under them) */
+}
+
+.message {
+    min-height: 1.4em;
+    margin: 0.6rem 0 0;
+    color: var(--muted);
+}
+
+.message.error {
+    color: #ffb4b4;
+}
+
+/* ---- statistics ---- */
+.stats {
+    margin-top: 1rem;
+}
+
+.card {
+    margin-top: 1rem;
+    padding: 0.5rem;
+    background: var(--glass);
+    border: 1px solid var(--line);
+    border-radius: 24px;
+    box-shadow: 0 20px 50px rgba(10, 25, 35, .35), inset 0 1px 0 rgba(255, 251, 238, .06);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+}
+
+/* tabs as a segmented control */
+.tabs {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 4px;
+    padding: 4px;
+    background: rgba(20, 40, 52, .55);
+    border-radius: 999px;
+}
+
+.tabs button {
+    font: inherit;
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--muted);
+    background: transparent;
+    border: none;
+    border-radius: 999px;
+    padding: 0.55rem 0;
+    cursor: pointer;
+    transition: background .2s, color .2s;
+}
+
+.tabs button:hover {
+    color: var(--text);
+}
+
+.tabs button[aria-selected="true"] {
+    background: var(--yellow);
+    color: var(--navy);
+}
+
+.tabs button:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
+.panel {
+    /* same height on every tab (fits the bar chart); scrolls if a day has many sessions */
+    height: 320px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    justify-content: safe center; /* don't cut off the top if it scrolls */
+    padding: 1.5rem;
+    gap: 1.2rem;
+}
+
+.empty {
+    font-size: 1.75rem;
+    margin: 0;
+}
+
+.summary p {
+    margin: 0;
+}
+
+.headline {
+    font-size: 1.35rem;
+}
+
+.headline strong {
+    font-size: 2rem;
+    font-weight: 800;
+    line-height: 1.1;
+    color: var(--ok-text);
+}
+
+.headline strong.missed {
+    color: var(--missed-text);
+}
+
+.sub {
+    font-size: 1rem;
+    margin-top: 0.3rem !important;
+    color: var(--muted);
+}
+
+/* ---- bar chart ---- */
+.chart {
+    width: 100%;
+    text-align: left;
+}
+
+.chart-head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: baseline;
+    gap: 0.3rem 1rem;
+    margin-top: 0.8rem;
+}
+
+.legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1.3rem;
+    font-size: 0.95rem;
+}
+
+.legend i {
+    display: inline-block;
+    width: 11px;
+    height: 11px;
+    border-radius: 3px;
+    margin-right: 0.3rem;
+}
+
+.legend .ok,
+.seg.ok {
+    background: var(--ok);
+}
+
+.legend .missed,
+.seg.missed {
+    background: var(--missed);
+}
+
+
+
+.plot {
+    position: relative;
+    padding-top: 0.5rem;
+}
+
+.cols {
+    position: relative;
+    display: flex;
+    gap: 4px;
+    height: 150px;
+    --label: 1.15rem; /* height of the day/month labels under the bars */
+}
+
+/* dashed line at the goal, --f = goal / top of the scale */
+.goal-line {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: calc(var(--label) + (100% - var(--label)) * var(--f));
+    border-top: 2px dashed rgba(255, 251, 238, .45);
+    pointer-events: none;
+    z-index: 1;
+}
+
+.goal-line span {
+    position: absolute;
+    right: 0;
+    bottom: 2px;
+    font-size: 0.7rem;
+    font-weight: 700;
+    color: var(--muted);
+}
+
+.cols.dense {
+    gap: 2px;
+}
+
+.col {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-width: 0;
+    outline: none;
+    border-radius: 4px;
+    cursor: default;
+}
+
+.col:hover,
+.col:focus-visible {
+    background: rgba(255, 251, 238, .06);
+}
+
+.bar {
+    flex: 1;
+    width: 100%;
+    max-width: 26px;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    gap: 2px;
+    border-bottom: 1px solid var(--line);
+}
+
+.seg:first-child {
+    border-radius: 4px 4px 0 0;
+}
+
+/* Month has thin bars: square tops look cleaner */
+.cols.dense .seg {
+    border-radius: 0;
+}
+
+.seg.stub {
+    height: 4px !important;
+}
+
+.xlabel {
+    font-size: 0.75rem;
+    height: 1.2em;
+    margin-top: 0.25rem;
+    color: var(--muted);
+    white-space: nowrap;
+}
+
+.tip {
+    position: absolute;
+    top: -0.4rem;
+    transform: translate(-50%, -100%);
+    background: var(--cream);
+    color: var(--navy);
+    font-size: 0.8rem;
+    font-weight: 600;
+    box-shadow: 0 6px 16px rgba(0, 0, 0, .3);
+    padding: 0.35rem 0.6rem;
+    border-radius: 8px;
+    white-space: nowrap;
+    pointer-events: none;
+    z-index: 1;
+}
+
+/* ---- Day timeline ---- */
+.timeline + .timeline {
+    margin-top: 1rem;
+}
+
+.track {
+    position: relative;
+    height: 28px;
+    border-radius: 6px;
+    background: rgba(255, 251, 238, .06);
+    overflow: hidden;
+}
+
+.track .span {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    min-width: 3px;
+    border-left: 2px solid transparent; /* gap between segments */
+    background-clip: padding-box;
+    outline: none;
+}
+
+.track .span:first-child {
+    border-left: none;
+}
+
+.track .span.ok {
+    background: var(--ok);
+}
+
+.track .span.missed {
+    background: var(--missed);
+    min-width: 6px; /* pickups last seconds: keep them visible */
+    z-index: 1;
+    border-left: none;
+}
+
+.track .span:hover,
+.track .span:focus-visible {
+    filter: brightness(1.2);
+}
+
+.ends {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.75rem;
+    color: var(--muted);
+    margin-top: 0.3rem;
+}
+
+/* ---- login ---- */
+/* the whole login is centered on the screen, both ways */
+.login-page {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding-top: 1.5rem;
+    padding-bottom: 1.5rem;
+}
+
+.login-page main {
+    width: 100%;
+    max-width: 440px; /* stays narrow, also on a wide computer screen */
+}
+
+.login form {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    margin-top: 1.5rem;
+}
+
+.login input {
+    font: inherit;
+    font-size: 1.35rem;
+    padding: 0.8rem 1rem;
+    border: none;
+    border-radius: 12px;
+    background: var(--card);
+    color: var(--card-text);
+    text-align: center;
+}
+
+.btn {
+    font: inherit;
+    font-size: 1.35rem;
+    font-weight: 700;
+    padding: 0.8rem 1rem;
+    border: none;
+    border-radius: 12px;
+    background: var(--yellow);
+    color: var(--navy);
+    cursor: pointer;
+}
+
+.logout {
+    position: absolute;
+    top: 1rem;
+    right: 1rem;
+    font: inherit;
+    font-size: 1rem;
+    padding: 0.4rem 0.9rem;
+    border: 1px solid var(--blue);
+    border-radius: 999px;
+    background: rgba(80, 143, 170, .15);
+    color: var(--cream);
+    cursor: pointer;
+}
+
+/* ---- computer: title and goal on the left, statistics on the right, no scrolling ---- */
+@media (min-width: 900px) {
+    /* everything a bit smaller on a computer: all rem sizes follow this */
+    html {
+        font-size: 14px;
+    }
+
+    body {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        padding: 2rem 3rem;
+    }
+
+    main {
+        width: 100%;
+        max-width: 1100px;
+    }
+
+    #appView {
+        display: grid;
+        grid-template-columns: auto 26rem; /* width of the statistics */
+        justify-content: center;
+        gap: 14rem;
+        align-items: center;
+    }
+
+    .side {
+        text-align: left;
+        max-width: 26rem; /* keeps the intro from getting too wide */
+    }
+
+    .side .clock {
+        text-align: left; /* the whole clock lines up with the text on the left */
+    }
+
+    /* a slightly smaller clock on a computer */
+    .digits,
+    .clock input {
+        font-size: 5.4rem;
+    }
+
+    .colon {
+        font-size: 5rem;
+    }
+
+    .unit {
+        font-size: 1.15rem; /* Hours / Minutes */
+    }
+
+    /* the "0" has a little built-in space on its left: pull the digits in so they line up with the text */
+    .side #hh {
+        margin-left: -0.075em;
+    }
+
+    .stats {
+        margin-top: 0;
+        position: relative;
+        top: -1rem; /* a little higher than the left side */
+    }
+
+    /* a slightly smaller statistics box */
+    .panel {
+        height: 20rem;
+        padding: 1.25rem;
+    }
+
+    .cols {
+        height: 8.5rem;
+    }
+}
+
+[hidden] {
+    display: none !important;
+}
+
+@media (max-width: 400px) {
+    h1 {
+        font-size: 2.4rem;
+    }
+
+    .intro,
+    .hint,
+    .unit,
+    .tabs button {
+        font-size: 1.1rem;
+    }
+
+    .digits,
+    .clock input,
+    .colon {
+        font-size: 4.2rem;
+    }
+}
+
+/* phone: a little less height so everything fits on the screen */
+@media (max-width: 600px) {
+    body {
+        padding-top: 5.25rem; /* the title stays clear of Log out */
+        padding-bottom: 1rem;
+    }
+
+    /* same space above and below the sleeping goal (42px each) */
+    .goal {
+        margin-top: 2.625rem;
+    }
+
+    .stats {
+        margin-top: 0.625rem; /* + the empty message line under the clock */
+    }
+
+    .panel {
+        height: 300px;
+    }
+}
