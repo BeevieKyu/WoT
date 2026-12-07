@@ -119,8 +119,9 @@ h2 {
     grid-template-columns: auto auto auto;
     align-items: center;
     padding: 0.35rem 0.65rem 0.5rem;
-    border: 2px solid var(--yellow);
+    border: 2px solid var(--line); /* same outline color as the cards */
     border-radius: 18px;
+    background: var(--glass); /* same blue-tinted glass as the cards */
     color: var(--accent);
     cursor: pointer;
     user-select: none;
@@ -195,9 +196,9 @@ h2 {
     color: #ffb4b4;
 }
 
-/* "Your new goal is saved!": bigger, bold and gold so it's easy to see */
+/* "Your new goal is saved!": bigger, bold and yellow so it's easy to see */
 .message.success {
-    color: var(--ok);
+    color: var(--yellow);
     font-size: 1.2rem;
     font-weight: 700;
 }
