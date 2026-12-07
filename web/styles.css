@@ -118,11 +118,15 @@ h2 {
     display: inline-grid;
     grid-template-columns: auto auto auto;
     align-items: center;
+    padding: 0.35rem 0.65rem 0.5rem;
+    border: 2px solid var(--yellow);
+    border-radius: 18px;
     color: var(--accent);
     cursor: pointer;
     user-select: none;
     -webkit-user-select: none;
     touch-action: manipulation;
+    color: var(--yellow);
 }
 
 .digits,
@@ -133,7 +137,6 @@ h2 {
     font-size: 6rem;
     line-height: 1;
     letter-spacing: -0.02em;
-    color: var(--accent);
 }
 
 .colon {
