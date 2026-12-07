@@ -125,9 +125,14 @@
         $('mm').textContent = pad(total % 60);
       }
 
-      function setMessage(text, isError = false) {
+      let messageTimer;
+      function setMessage(text, isError = false, isSuccess = false) {
+        clearTimeout(messageTimer);
         $('message').textContent = text;
         $('message').classList.toggle('error', isError);
+        $('message').classList.toggle('success', isSuccess);
+        // Success messages disappear by themselves after 5 seconds
+        if (isSuccess) messageTimer = setTimeout(() => setMessage(''), 5000);
       }
 
       async function loadGoal() {
@@ -187,7 +192,7 @@
           }
           goalHours = data.hours;
           stopEditing();
-          setMessage('Your new goal is saved!');
+          setMessage('Your new goal is saved!', false, true);
         } catch (e) {
           if (e instanceof LoggedOut) return;
           setMessage("Couldn't save – can't reach the sleep timer", true);
